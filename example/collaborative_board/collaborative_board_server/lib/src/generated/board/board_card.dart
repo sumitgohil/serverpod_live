@@ -18,12 +18,14 @@ abstract class BoardCard
   BoardCard._({
     this.id,
     required this.board,
+    String? title,
     required this.position,
-  });
+  }) : title = title ?? 'Untitled';
 
   factory BoardCard({
     _i1.UuidValue? id,
     required String board,
+    String? title,
     required int position,
   }) = _BoardCardImpl;
 
@@ -33,6 +35,7 @@ abstract class BoardCard
           ? null
           : _i1.UuidValueJsonExtension.fromJson(jsonSerialization['id']),
       board: jsonSerialization['board'] as String,
+      title: jsonSerialization['title'] as String?,
       position: jsonSerialization['position'] as int,
     );
   }
@@ -46,6 +49,8 @@ abstract class BoardCard
 
   String board;
 
+  String title;
+
   int position;
 
   @override
@@ -57,6 +62,7 @@ abstract class BoardCard
   BoardCard copyWith({
     _i1.UuidValue? id,
     String? board,
+    String? title,
     int? position,
   });
   @override
@@ -65,6 +71,7 @@ abstract class BoardCard
       '__className__': 'BoardCard',
       if (id != null) 'id': id?.toJson(),
       'board': board,
+      'title': title,
       'position': position,
     };
   }
@@ -75,6 +82,7 @@ abstract class BoardCard
       '__className__': 'BoardCard',
       if (id != null) 'id': id?.toJson(),
       'board': board,
+      'title': title,
       'position': position,
     };
   }
@@ -115,10 +123,12 @@ class _BoardCardImpl extends BoardCard {
   _BoardCardImpl({
     _i1.UuidValue? id,
     required String board,
+    String? title,
     required int position,
   }) : super._(
          id: id,
          board: board,
+         title: title,
          position: position,
        );
 
@@ -129,11 +139,13 @@ class _BoardCardImpl extends BoardCard {
   BoardCard copyWith({
     Object? id = _Undefined,
     String? board,
+    String? title,
     int? position,
   }) {
     return BoardCard(
       id: id is _i1.UuidValue? ? id : this.id,
       board: board ?? this.board,
+      title: title ?? this.title,
       position: position ?? this.position,
     );
   }
@@ -144,6 +156,11 @@ class BoardCardUpdateTable extends _i1.UpdateTable<BoardCardTable> {
 
   _i1.ColumnValue<String, String> board(String value) => _i1.ColumnValue(
     table.board,
+    value,
+  );
+
+  _i1.ColumnValue<String, String> title(String value) => _i1.ColumnValue(
+    table.title,
     value,
   );
 
@@ -160,6 +177,11 @@ class BoardCardTable extends _i1.Table<_i1.UuidValue?> {
       'board',
       this,
     );
+    title = _i1.ColumnString(
+      'title',
+      this,
+      hasDefault: true,
+    );
     position = _i1.ColumnInt(
       'position',
       this,
@@ -170,12 +192,15 @@ class BoardCardTable extends _i1.Table<_i1.UuidValue?> {
 
   late final _i1.ColumnString board;
 
+  late final _i1.ColumnString title;
+
   late final _i1.ColumnInt position;
 
   @override
   List<_i1.Column> get columns => [
     id,
     board,
+    title,
     position,
   ];
 }

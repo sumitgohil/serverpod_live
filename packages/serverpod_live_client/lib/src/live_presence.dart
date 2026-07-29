@@ -21,6 +21,7 @@ class LivePresence {
       StreamController<List<LiveParticipant>>.broadcast();
   StreamSubscription<LivePresenceFrame>? _subscription;
   Timer? _timer;
+  bool _disposed = false;
 
   /// Current participants ordered by display name.
   List<LiveParticipant> get participants => _ordered();
@@ -30,6 +31,9 @@ class LivePresence {
 
   /// Starts presence and periodic server heartbeats.
   void start() {
+    if (_disposed) {
+      throw StateError('A disposed LivePresence cannot be started.');
+    }
     if (_subscription != null) return;
     _subscription = _open(join).listen(_apply);
     _timer = Timer.periodic(
@@ -38,12 +42,22 @@ class LivePresence {
     );
   }
 
-  /// Stops heartbeat, stream subscription, and roster listeners.
-  Future<void> dispose() async {
+  /// Stops the stream and heartbeats while preserving the local roster.
+  Future<void> pause() async {
     _timer?.cancel();
     _timer = null;
     await _subscription?.cancel();
     _subscription = null;
+  }
+
+  /// Reopens the presence stream and resumes heartbeats.
+  void resume() => start();
+
+  /// Stops heartbeat, stream subscription, and roster listeners.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    await pause();
     await _changes.close();
   }
 

@@ -18,25 +18,25 @@ import 'package:collaborative_board_server/src/generated/protocol.dart' as _i3;
 abstract class BoardSnapshot
     implements _i1.SerializableModel, _i1.ProtocolSerialization {
   BoardSnapshot._({
-    required this.card,
+    required this.cards,
     required this.cursor,
   });
 
   factory BoardSnapshot({
-    required _i2.BoardCard card,
+    required List<_i2.BoardCard> cards,
     required int cursor,
   }) = _BoardSnapshotImpl;
 
   factory BoardSnapshot.fromJson(Map<String, dynamic> jsonSerialization) {
     return BoardSnapshot(
-      card: _i3.Protocol().deserialize<_i2.BoardCard>(
-        jsonSerialization['card'],
+      cards: _i3.Protocol().deserialize<List<_i2.BoardCard>>(
+        jsonSerialization['cards'],
       ),
       cursor: jsonSerialization['cursor'] as int,
     );
   }
 
-  _i2.BoardCard card;
+  List<_i2.BoardCard> cards;
 
   int cursor;
 
@@ -44,14 +44,14 @@ abstract class BoardSnapshot
   /// with some or all fields replaced by the given arguments.
   @_i1.useResult
   BoardSnapshot copyWith({
-    _i2.BoardCard? card,
+    List<_i2.BoardCard>? cards,
     int? cursor,
   });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'BoardSnapshot',
-      'card': card.toJson(),
+      'cards': cards.toJson(valueToJson: (v) => v.toJson()),
       'cursor': cursor,
     };
   }
@@ -60,7 +60,7 @@ abstract class BoardSnapshot
   Map<String, dynamic> toJsonForProtocol() {
     return {
       '__className__': 'BoardSnapshot',
-      'card': card.toJsonForProtocol(),
+      'cards': cards.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       'cursor': cursor,
     };
   }
@@ -73,10 +73,10 @@ abstract class BoardSnapshot
 
 class _BoardSnapshotImpl extends BoardSnapshot {
   _BoardSnapshotImpl({
-    required _i2.BoardCard card,
+    required List<_i2.BoardCard> cards,
     required int cursor,
   }) : super._(
-         card: card,
+         cards: cards,
          cursor: cursor,
        );
 
@@ -85,11 +85,11 @@ class _BoardSnapshotImpl extends BoardSnapshot {
   @_i1.useResult
   @override
   BoardSnapshot copyWith({
-    _i2.BoardCard? card,
+    List<_i2.BoardCard>? cards,
     int? cursor,
   }) {
     return BoardSnapshot(
-      card: card ?? this.card.copyWith(),
+      cards: cards ?? this.cards.map((e0) => e0.copyWith()).toList(),
       cursor: cursor ?? this.cursor,
     );
   }

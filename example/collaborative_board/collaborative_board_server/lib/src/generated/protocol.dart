@@ -54,6 +54,13 @@ class Protocol extends _i1.SerializationManagerServer {
           dartType: 'String',
         ),
         _i2.ColumnDefinition(
+          name: 'title',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+          columnDefault: '\'Untitled\'::text',
+        ),
+        _i2.ColumnDefinition(
           name: 'position',
           columnType: _i2.ColumnType.bigint,
           isNullable: false,
@@ -76,16 +83,20 @@ class Protocol extends _i1.SerializationManagerServer {
           isPrimary: true,
         ),
         _i2.IndexDefinition(
-          indexName: 'board_card_board_unique',
+          indexName: 'board_card_board_position',
           tableSpace: null,
           elements: [
             _i2.IndexElementDefinition(
               type: _i2.IndexElementDefinitionType.column,
               definition: 'board',
             ),
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'position',
+            ),
           ],
           type: 'btree',
-          isUnique: true,
+          isUnique: false,
           isPrimary: false,
         ),
       ],
@@ -147,6 +158,10 @@ class Protocol extends _i1.SerializationManagerServer {
     }
     if (t == _i1.getType<_i9.Greeting?>()) {
       return (data != null ? _i9.Greeting.fromJson(data) : null) as T;
+    }
+    if (t == List<_i6.BoardCard>) {
+      return (data as List).map((e) => deserialize<_i6.BoardCard>(e)).toList()
+          as T;
     }
     try {
       return _i3.Protocol().deserialize<T>(data, t);

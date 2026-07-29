@@ -84,6 +84,10 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i1.getType<_i5.Greeting?>()) {
       return (data != null ? _i5.Greeting.fromJson(data) : null) as T;
     }
+    if (t == List<_i2.BoardCard>) {
+      return (data as List).map((e) => deserialize<_i2.BoardCard>(e)).toList()
+          as T;
+    }
     try {
       return _i6.Protocol().deserialize<T>(data, t);
     } on _i1.DeserializationTypeNotFoundException catch (_) {}

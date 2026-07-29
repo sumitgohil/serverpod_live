@@ -16,10 +16,13 @@ import 'src/web/routes/root.dart';
 void run(List<String> args) async {
   // Initialize Serverpod and connect it with your generated code.
   final pod = Serverpod(args, Protocol(), Endpoints());
-  LiveServer.initialize(
+  final live = LiveServer.initialize(
     pod,
-    authorize: (session, channel) async => channel == BoardService.demoChannel,
+    authorize: (session, channel) async =>
+        channel == BoardService.demoChannel ||
+        channel == BoardService.cardsChannel,
   );
+  BoardService().registerCommands(live);
 
   // Initialize authentication services for the server.
   // Token managers will be used to validate and issue authentication keys,

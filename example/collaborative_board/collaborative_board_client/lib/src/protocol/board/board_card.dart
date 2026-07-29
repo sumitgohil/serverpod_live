@@ -17,12 +17,14 @@ abstract class BoardCard implements _i1.SerializableModel {
   BoardCard._({
     this.id,
     required this.board,
+    String? title,
     required this.position,
-  });
+  }) : title = title ?? 'Untitled';
 
   factory BoardCard({
     _i1.UuidValue? id,
     required String board,
+    String? title,
     required int position,
   }) = _BoardCardImpl;
 
@@ -32,6 +34,7 @@ abstract class BoardCard implements _i1.SerializableModel {
           ? null
           : _i1.UuidValueJsonExtension.fromJson(jsonSerialization['id']),
       board: jsonSerialization['board'] as String,
+      title: jsonSerialization['title'] as String?,
       position: jsonSerialization['position'] as int,
     );
   }
@@ -43,6 +46,8 @@ abstract class BoardCard implements _i1.SerializableModel {
 
   String board;
 
+  String title;
+
   int position;
 
   /// Returns a shallow copy of this [BoardCard]
@@ -51,6 +56,7 @@ abstract class BoardCard implements _i1.SerializableModel {
   BoardCard copyWith({
     _i1.UuidValue? id,
     String? board,
+    String? title,
     int? position,
   });
   @override
@@ -59,6 +65,7 @@ abstract class BoardCard implements _i1.SerializableModel {
       '__className__': 'BoardCard',
       if (id != null) 'id': id?.toJson(),
       'board': board,
+      'title': title,
       'position': position,
     };
   }
@@ -75,10 +82,12 @@ class _BoardCardImpl extends BoardCard {
   _BoardCardImpl({
     _i1.UuidValue? id,
     required String board,
+    String? title,
     required int position,
   }) : super._(
          id: id,
          board: board,
+         title: title,
          position: position,
        );
 
@@ -89,11 +98,13 @@ class _BoardCardImpl extends BoardCard {
   BoardCard copyWith({
     Object? id = _Undefined,
     String? board,
+    String? title,
     int? position,
   }) {
     return BoardCard(
       id: id is _i1.UuidValue? ? id : this.id,
       board: board ?? this.board,
+      title: title ?? this.title,
       position: position ?? this.position,
     );
   }

@@ -260,13 +260,6 @@ class EndpointBoard extends _i2.EndpointRef {
         {},
       );
 
-  /// Applies a server-trusted move and publishes its durable event.
-  _i3.Future<void> moveCard() => caller.callServerEndpoint<void>(
-    'board',
-    'moveCard',
-    {},
-  );
-
   /// Reloads a snapshot after the live channel requests a resync.
   _i3.Future<_i5.BoardSnapshot> refresh() =>
       caller.callServerEndpoint<_i5.BoardSnapshot>(

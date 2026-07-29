@@ -1,5 +1,5 @@
 ### Snapshot used to initialize or refresh a board view.
 class: BoardSnapshot
 fields:
-  card: BoardCard
+  cards: List<BoardCard>
   cursor: int

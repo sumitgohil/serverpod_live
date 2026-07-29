@@ -66,12 +66,13 @@ class LiveServer {
     required String eventType,
     required String payloadJson,
     required Future<void> Function(Transaction transaction) mutate,
+    Transaction? transaction,
   }) async {
     final event = await _channelLock.synchronized(
       channel,
       () => DatabaseUtil.runInTransactionOrSavepoint(
         session.db,
-        null,
+        transaction,
         (transaction) async {
           final event = await _store.append(
             session,

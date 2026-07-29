@@ -4,9 +4,9 @@ table: board_card
 fields:
   id: UuidValue?, defaultPersist=random_v7
   board: String
+  title: String, default='Untitled'
   position: int
 
 indexes:
-  board_card_board_unique:
-    fields: board
-    unique: true
+  board_card_board_position:
+    fields: board, position
