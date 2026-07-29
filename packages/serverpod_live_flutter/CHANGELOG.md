@@ -1,3 +1,4 @@
 ## 0.0.1
 
-* TODO: Describe initial release.
+* Added lifecycle management for durable channels, live collections, and
+  ephemeral presence.

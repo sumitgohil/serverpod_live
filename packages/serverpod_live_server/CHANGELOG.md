@@ -1,3 +1,5 @@
-## 1.0.0
+## 0.1.0
 
-- Initial version, created by Stagehand
+- Added durable typed channels, idempotent commands, resumable collections,
+  and local ephemeral presence.
+- Documented the local-server, at-least-once delivery boundary.

@@ -1,39 +1,25 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# serverpod_live_flutter
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
-
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
-
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
-
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+Flutter lifecycle support for `serverpod_live_client`, with no state-management
+dependency.
 
 ```dart
-const like = 'sample';
+final lifecycle = LiveChannelLifecycle()
+  ..register(channel)
+  ..registerCollection(cards)
+  ..registerPresence(presence);
+
+@override
+void dispose() {
+  unawaited(lifecycle.dispose());
+  super.dispose();
+}
 ```
 
-## Additional information
+The lifecycle owner pauses registered resources in the background and resumes
+them on foregrounding. Collections recover from their saved cursor; presence
+is ephemeral and rejoins with its configured identity.
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+Serverpod Live provides local-server, at-least-once delivery with per-channel
+ordering. It has no cross-instance or Redis guarantee. See the workspace
+[README](../../README.md) for the full contract and setup.
