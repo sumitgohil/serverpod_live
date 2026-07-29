@@ -78,7 +78,7 @@ class LiveChannel<T> {
     _ensureUsable();
     if (!_paused) return;
     _paused = false;
-    _connect(recovering: _lastCursor > 0);
+    _connect(recovering: _recovering || _lastCursor > 0);
   }
 
   /// Stops the active stream without changing the saved cursor.
@@ -90,6 +90,7 @@ class LiveChannel<T> {
     _connectionToken++;
     final subscription = _subscription;
     _subscription = null;
+    _recovering = true;
     _setStatus(LiveChannelStatus.paused);
     unawaited(subscription?.cancel());
     return Future<void>.value();

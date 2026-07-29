@@ -1,0 +1,12 @@
+### A persisted card in the public recovery demonstration board.
+class: BoardCard
+table: board_card
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  board: String
+  position: int
+
+indexes:
+  board_card_board_unique:
+    fields: board
+    unique: true

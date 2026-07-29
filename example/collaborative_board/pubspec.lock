@@ -928,21 +928,21 @@ packages:
   serverpod_live_client:
     dependency: transitive
     description:
-      path: "../../serverpod_live_client"
+      path: "../../packages/serverpod_live_client"
       relative: true
     source: path
     version: "0.0.0"
   serverpod_live_flutter:
     dependency: transitive
     description:
-      path: "../../../serverpod_live_flutter"
+      path: "../../packages/serverpod_live_flutter"
       relative: true
     source: path
     version: "0.0.1"
   serverpod_live_server:
     dependency: transitive
     description:
-      path: "../../serverpod_live_server"
+      path: "../../packages/serverpod_live_server"
       relative: true
     source: path
     version: "0.0.0"

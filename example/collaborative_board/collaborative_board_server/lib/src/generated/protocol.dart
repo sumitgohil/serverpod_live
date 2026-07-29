@@ -17,7 +17,13 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
 import 'package:serverpod_live_server/serverpod_live_server.dart' as _i4;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _i5;
-import 'greetings/greeting.dart' as _i6;
+import 'board/board_card.dart' as _i6;
+import 'board/board_snapshot.dart' as _i7;
+import 'board/card_moved.dart' as _i8;
+import 'greetings/greeting.dart' as _i9;
+export 'board/board_card.dart';
+export 'board/board_snapshot.dart';
+export 'board/card_moved.dart';
 export 'greetings/greeting.dart';
 
 class Protocol extends _i1.SerializationManagerServer {
@@ -28,6 +34,63 @@ class Protocol extends _i1.SerializationManagerServer {
   static final Protocol _instance = Protocol._();
 
   static final List<_i2.TableDefinition> targetTableDefinitions = [
+    _i2.TableDefinition(
+      name: 'board_card',
+      dartName: 'BoardCard',
+      schema: 'public',
+      module: 'collaborative_board',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'gen_random_uuid_v7()',
+        ),
+        _i2.ColumnDefinition(
+          name: 'board',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'position',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'board_card_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'board_card_board_unique',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'board',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
     ..._i3.Protocol.targetTableDefinitions,
     ..._i4.Protocol.targetTableDefinitions,
     ..._i5.Protocol.targetTableDefinitions,
@@ -61,11 +124,29 @@ class Protocol extends _i1.SerializationManagerServer {
       }
     }
 
-    if (t == _i6.Greeting) {
-      return _i6.Greeting.fromJson(data) as T;
+    if (t == _i6.BoardCard) {
+      return _i6.BoardCard.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i6.Greeting?>()) {
-      return (data != null ? _i6.Greeting.fromJson(data) : null) as T;
+    if (t == _i7.BoardSnapshot) {
+      return _i7.BoardSnapshot.fromJson(data) as T;
+    }
+    if (t == _i8.CardMoved) {
+      return _i8.CardMoved.fromJson(data) as T;
+    }
+    if (t == _i9.Greeting) {
+      return _i9.Greeting.fromJson(data) as T;
+    }
+    if (t == _i1.getType<_i6.BoardCard?>()) {
+      return (data != null ? _i6.BoardCard.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i7.BoardSnapshot?>()) {
+      return (data != null ? _i7.BoardSnapshot.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i8.CardMoved?>()) {
+      return (data != null ? _i8.CardMoved.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i9.Greeting?>()) {
+      return (data != null ? _i9.Greeting.fromJson(data) : null) as T;
     }
     try {
       return _i3.Protocol().deserialize<T>(data, t);
@@ -84,7 +165,10 @@ class Protocol extends _i1.SerializationManagerServer {
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
-      _i6.Greeting => 'Greeting',
+      _i6.BoardCard => 'BoardCard',
+      _i7.BoardSnapshot => 'BoardSnapshot',
+      _i8.CardMoved => 'CardMoved',
+      _i9.Greeting => 'Greeting',
       _ => null,
     };
   }
@@ -102,7 +186,13 @@ class Protocol extends _i1.SerializationManagerServer {
     }
 
     switch (data) {
-      case _i6.Greeting():
+      case _i6.BoardCard():
+        return 'BoardCard';
+      case _i7.BoardSnapshot():
+        return 'BoardSnapshot';
+      case _i8.CardMoved():
+        return 'CardMoved';
+      case _i9.Greeting():
         return 'Greeting';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -130,8 +220,17 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
+    if (dataClassName == 'BoardCard') {
+      return deserialize<_i6.BoardCard>(data['data']);
+    }
+    if (dataClassName == 'BoardSnapshot') {
+      return deserialize<_i7.BoardSnapshot>(data['data']);
+    }
+    if (dataClassName == 'CardMoved') {
+      return deserialize<_i8.CardMoved>(data['data']);
+    }
     if (dataClassName == 'Greeting') {
-      return deserialize<_i6.Greeting>(data['data']);
+      return deserialize<_i9.Greeting>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -177,6 +276,10 @@ class Protocol extends _i1.SerializationManagerServer {
       if (table != null) {
         return table;
       }
+    }
+    switch (t) {
+      case _i6.BoardCard:
+        return _i6.BoardCard.t;
     }
     return null;
   }

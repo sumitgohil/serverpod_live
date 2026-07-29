@@ -1,0 +1,5 @@
+### Durable domain event emitted when the demo card is moved.
+class: CardMoved
+fields:
+  cardId: UuidValue
+  position: int

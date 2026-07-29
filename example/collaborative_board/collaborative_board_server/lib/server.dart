@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
+import 'package:serverpod_live_server/serverpod_live_server.dart'
+    hide Endpoints, Protocol;
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
 
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
+import 'src/board/board_service.dart';
 import 'src/web/routes/app_config_route.dart';
 import 'src/web/routes/root.dart';
 
@@ -13,6 +16,10 @@ import 'src/web/routes/root.dart';
 void run(List<String> args) async {
   // Initialize Serverpod and connect it with your generated code.
   final pod = Serverpod(args, Protocol(), Endpoints());
+  LiveServer.initialize(
+    pod,
+    authorize: (session, channel) async => channel == BoardService.demoChannel,
+  );
 
   // Initialize authentication services for the server.
   // Token managers will be used to validate and issue authentication keys,

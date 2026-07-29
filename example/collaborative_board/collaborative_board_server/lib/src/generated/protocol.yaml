@@ -9,5 +9,9 @@ emailIdp:
   - hasAccount:
 jwtRefresh:
   - refreshAccessToken:
+board:
+  - load:
+  - moveCard:
+  - refresh:
 greeting:
   - hello:

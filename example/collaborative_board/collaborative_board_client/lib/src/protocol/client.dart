@@ -16,10 +16,12 @@ import 'package:serverpod_client/serverpod_client.dart' as _i2;
 import 'dart:async' as _i3;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _i4;
-import 'package:collaborative_board_client/src/protocol/greetings/greeting.dart'
+import 'package:collaborative_board_client/src/protocol/board/board_snapshot.dart'
     as _i5;
-import 'package:serverpod_live_client/serverpod_live_client.dart' as _i6;
-import 'protocol.dart' as _i7;
+import 'package:collaborative_board_client/src/protocol/greetings/greeting.dart'
+    as _i6;
+import 'package:serverpod_live_client/serverpod_live_client.dart' as _i7;
+import 'protocol.dart' as _i8;
 
 /// By extending [EmailIdpBaseEndpoint], the email identity provider endpoints
 /// are made available on the server and enable the corresponding sign-in widget
@@ -242,6 +244,38 @@ class EndpointJwtRefresh extends _i4.EndpointRefreshJwtTokens {
   );
 }
 
+/// Host endpoints for the persisted collaborative-board demonstration.
+/// {@category Endpoint}
+class EndpointBoard extends _i2.EndpointRef {
+  EndpointBoard(_i2.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'board';
+
+  /// Loads an initial board snapshot and its durable channel cursor.
+  _i3.Future<_i5.BoardSnapshot> load() =>
+      caller.callServerEndpoint<_i5.BoardSnapshot>(
+        'board',
+        'load',
+        {},
+      );
+
+  /// Applies a server-trusted move and publishes its durable event.
+  _i3.Future<void> moveCard() => caller.callServerEndpoint<void>(
+    'board',
+    'moveCard',
+    {},
+  );
+
+  /// Reloads a snapshot after the live channel requests a resync.
+  _i3.Future<_i5.BoardSnapshot> refresh() =>
+      caller.callServerEndpoint<_i5.BoardSnapshot>(
+        'board',
+        'refresh',
+        {},
+      );
+}
+
 /// This is an example endpoint that returns a greeting message through
 /// its [hello] method.
 /// {@category Endpoint}
@@ -252,8 +286,8 @@ class EndpointGreeting extends _i2.EndpointRef {
   String get name => 'greeting';
 
   /// Returns a personalized greeting message: "Hello {name}".
-  _i3.Future<_i5.Greeting> hello(String name) =>
-      caller.callServerEndpoint<_i5.Greeting>(
+  _i3.Future<_i6.Greeting> hello(String name) =>
+      caller.callServerEndpoint<_i6.Greeting>(
         'greeting',
         'hello',
         {'name': name},
@@ -263,13 +297,13 @@ class EndpointGreeting extends _i2.EndpointRef {
 class Modules {
   Modules(Client client) {
     serverpod_auth_idp = _i1.Caller(client);
-    live = _i6.Caller(client);
+    live = _i7.Caller(client);
     serverpod_auth_core = _i4.Caller(client);
   }
 
   late final _i1.Caller serverpod_auth_idp;
 
-  late final _i6.Caller live;
+  late final _i7.Caller live;
 
   late final _i4.Caller serverpod_auth_core;
 }
@@ -294,7 +328,7 @@ class Client extends _i2.ServerpodClientShared {
     bool? disconnectStreamsOnLostInternetConnection,
   }) : super(
          host,
-         _i7.Protocol(),
+         _i8.Protocol(),
          securityContext: securityContext,
          streamingConnectionTimeout: streamingConnectionTimeout,
          connectionTimeout: connectionTimeout,
@@ -305,6 +339,7 @@ class Client extends _i2.ServerpodClientShared {
        ) {
     emailIdp = EndpointEmailIdp(this);
     jwtRefresh = EndpointJwtRefresh(this);
+    board = EndpointBoard(this);
     greeting = EndpointGreeting(this);
     modules = Modules(this);
   }
@@ -312,6 +347,8 @@ class Client extends _i2.ServerpodClientShared {
   late final EndpointEmailIdp emailIdp;
 
   late final EndpointJwtRefresh jwtRefresh;
+
+  late final EndpointBoard board;
 
   late final EndpointGreeting greeting;
 
@@ -321,6 +358,7 @@ class Client extends _i2.ServerpodClientShared {
   Map<String, _i2.EndpointRef> get endpointRefLookup => {
     'emailIdp': emailIdp,
     'jwtRefresh': jwtRefresh,
+    'board': board,
     'greeting': greeting,
   };
 
