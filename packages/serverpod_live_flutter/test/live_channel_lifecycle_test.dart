@@ -16,7 +16,7 @@ void main() {
           (_) => Stream<LiveFrame>.multi((_) {}),
         ).channel<String>(
           name: 'board:demo',
-          codec: const LiveEventCodec(
+          codec: LiveEventCodec(
             eventType: 'cardMoved',
             encode: _encode,
             decode: _decode,
@@ -46,7 +46,7 @@ void main() {
     final collection = LiveClient.withOpener((_) => frames.stream)
         .collection<String>(
           channel: 'board:demo:cards',
-          codec: const LiveCollectionCodec(
+          codec: LiveCollectionCodec(
             eventType: 'board.cards',
             encode: _encodeMutation,
             decode: _decodeMutation,
@@ -88,6 +88,174 @@ void main() {
     await tester.pump();
     unawaited(lifecycle.dispose());
   });
+
+  testWidgets('unregister removes the resource from subsequent pause/resume '
+      'cycles', (tester) async {
+    final channel = LiveClient.withOpener(
+      (_) => Stream<LiveFrame>.multi((_) {}),
+    ).channel<String>(
+      name: 'board:demo',
+      codec: LiveEventCodec(
+        eventType: 'cardMoved',
+        encode: (v) => v,
+        decode: (v) => v,
+      ),
+    );
+    final lifecycle = LiveChannelLifecycle()..register(channel);
+    channel.resume();
+    await tester.pump();
+    expect(channel.status, LiveChannelStatus.connected);
+
+    lifecycle.unregister(channel);
+    lifecycle.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pump();
+    // Channel was unregistered, so lifecycle no longer pauses it.
+    expect(channel.status, LiveChannelStatus.connected);
+
+    await lifecycle.dispose();
+    await channel.dispose();
+  });
+
+  testWidgets('register on a disposed lifecycle throws StateError', (
+    tester,
+  ) async {
+    final lifecycle = LiveChannelLifecycle();
+    await lifecycle.dispose();
+    final channel = LiveClient.withOpener(
+      (_) => const Stream.empty(),
+    ).channel<String>(
+      name: 'demo',
+      codec: LiveEventCodec(
+        eventType: 'demo',
+        encode: (v) => v,
+        decode: (v) => v,
+      ),
+    );
+    expect(() => lifecycle.register(channel), throwsA(isA<StateError>()));
+    expect(
+      () => lifecycle.registerCollection(_dummyCollection()),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => lifecycle.registerPresence(_dummyPresence()),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  testWidgets('inactive, hidden, detached lifecycle states all pause', (
+    tester,
+  ) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.detached,
+    ]) {
+      final channel = LiveClient.withOpener(
+        (_) => Stream<LiveFrame>.multi((_) {}),
+      ).channel<String>(
+        name: 'demo-$state',
+        codec: LiveEventCodec(
+          eventType: 'demo',
+          encode: (v) => v,
+          decode: (v) => v,
+        ),
+      );
+      final lifecycle = LiveChannelLifecycle()..register(channel);
+      channel.resume();
+      await tester.pump();
+      expect(channel.status, LiveChannelStatus.connected);
+
+      lifecycle.didChangeAppLifecycleState(state);
+      await tester.pump();
+      expect(
+        channel.status,
+        LiveChannelStatus.paused,
+        reason: 'state $state should pause',
+      );
+      await lifecycle.dispose();
+      await channel.dispose();
+    }
+  });
+
+  testWidgets('resumed after inactive transitions the channel back to '
+      'connected', (tester) async {
+    final channel = LiveClient.withOpener(
+      (_) => Stream<LiveFrame>.multi((_) {}),
+    ).channel<String>(
+      name: 'demo',
+      codec: LiveEventCodec(
+        eventType: 'demo',
+        encode: (v) => v,
+        decode: (v) => v,
+      ),
+    );
+    final lifecycle = LiveChannelLifecycle()..register(channel);
+    channel.resume();
+    await tester.pump();
+
+    lifecycle.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(channel.status, LiveChannelStatus.paused);
+
+    lifecycle.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+    expect(channel.status, LiveChannelStatus.connected);
+
+    await lifecycle.dispose();
+  });
+
+  testWidgets('registering the same channel twice is idempotent (Set)', (
+    tester,
+  ) async {
+    final channel = LiveClient.withOpener(
+      (_) => const Stream.empty(),
+    ).channel<String>(
+      name: 'demo',
+      codec: LiveEventCodec(
+        eventType: 'demo',
+        encode: (v) => v,
+        decode: (v) => v,
+      ),
+    );
+    final lifecycle = LiveChannelLifecycle()
+      ..register(channel)
+      ..register(channel);
+    // Register is idempotent because the underlying container is a Set.
+    await tester.pump();
+    await lifecycle.dispose();
+    await channel.dispose();
+  });
+
+  testWidgets('dispose is idempotent', (tester) async {
+    final lifecycle = LiveChannelLifecycle();
+    await lifecycle.dispose();
+    await expectLater(() async => lifecycle.dispose(), returnsNormally);
+  });
+}
+
+LiveCollection<String> _dummyCollection() {
+  return LiveClient.withOpener(
+    (_) => const Stream.empty(),
+  ).collection<String>(
+    channel: 'demo',
+    codec: LiveCollectionCodec(
+      eventType: 'demo',
+      encode: (_) => '{}',
+      decode: (_) => const LiveCollectionMutation.remove(itemId: 'x'),
+    ),
+    loadSnapshot: () async =>
+        const LiveCollectionSnapshot<String>(items: [], cursor: 0),
+    itemId: (item) => item,
+  );
+}
+
+LivePresence _dummyPresence() {
+  return LivePresence.withTransport(
+    join: LivePresenceJoin(channel: 'demo', displayName: 'x'),
+    open: (_) => const Stream.empty(),
+    heartbeat: (_) async {},
+  );
 }
 
 String _encode(String value) => value;

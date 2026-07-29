@@ -3,6 +3,8 @@ import 'dart:async';
 /// Serializes first-write cursor creation inside this local Serverpod process.
 ///
 /// The database row lock remains the ordering mechanism once a channel exists.
+/// An [action] must not try to acquire the same channel again: this lock is
+/// deliberately non-reentrant.
 class LiveChannelLock {
   final Map<String, Future<void>> _tails = {};
 

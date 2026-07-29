@@ -120,7 +120,8 @@ class LiveServer {
   void fanOut(LiveEvent event) => _connections.publish(event);
 
   /// Reads the current cursor for an application snapshot.
-  Future<int> currentCursor(Session session, String channel) {
+  Future<int> currentCursor(Session session, String channel) async {
+    await _ensureAuthorized(session, channel);
     return _store.currentCursor(session, channel);
   }
 
@@ -133,7 +134,8 @@ class LiveServer {
     Session session, {
     required String channel,
     required Future<T> Function(Transaction transaction) read,
-  }) {
+  }) async {
+    await _ensureAuthorized(session, channel);
     return _channelLock.synchronized(
       channel,
       () => DatabaseUtil.runInTransactionOrSavepoint(
@@ -206,18 +208,24 @@ class LiveServer {
         : participantId;
   }
 
+  Future<void> _ensureAuthorized(Session session, String channel) async {
+    if (!await _authorize(session, channel)) {
+      throw StateError('The server denied access to channel "$channel".');
+    }
+  }
+
   /// Opens a subscription that reauthorizes and replays from its cursor.
   Stream<LiveFrame> subscribe(
     Session session,
     LiveSubscription subscription,
   ) async* {
+    if (!await _authorize(session, subscription.channel)) {
+      yield LiveFrame(kind: LiveFrameKind.authorizationDenied);
+      return;
+    }
+
     final subscriber = _connections.add(subscription.channel);
     try {
-      if (!await _authorize(session, subscription.channel)) {
-        subscriber.authorizationDenied();
-        return;
-      }
-
       try {
         await _channelLock.synchronized(subscription.channel, () async {
           final highWaterCursor = await _store.captureHighWaterCursor(
@@ -237,9 +245,11 @@ class LiveServer {
           subscriber.synchronized(highWaterCursor);
         });
       } on LiveResyncRequiredException {
-        subscriber.resyncRequired(
-          'The requested cursor is older than retained history.',
+        yield LiveFrame(
+          kind: LiveFrameKind.resyncRequired,
+          message: 'The requested cursor is older than retained history.',
         );
+        return;
       }
 
       yield* subscriber.controller.stream;

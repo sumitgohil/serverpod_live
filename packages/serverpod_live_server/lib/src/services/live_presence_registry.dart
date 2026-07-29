@@ -14,9 +14,13 @@ class LivePresenceRegistry {
   late final Timer _pruneTimer;
   final Map<String, Map<String, _PresenceEntry>> _entries = {};
   final Map<String, Set<LivePresenceSubscriber>> _subscribers = {};
+  var _disposed = false;
 
   /// Adds or refreshes a participant and returns its stream subscriber.
   LivePresenceSubscriber join(LivePresenceJoin join, String participantId) {
+    if (_disposed) {
+      throw StateError('A disposed LivePresenceRegistry cannot accept joins.');
+    }
     final now = DateTime.now().toUtc();
     final channelEntries = _entries.putIfAbsent(join.channel, () => {});
     final previous = channelEntries[participantId];
@@ -87,11 +91,27 @@ class LivePresenceRegistry {
         ),
       );
     }
-    await subscriber.controller.close();
+    if (!subscriber.controller.isClosed) {
+      await subscriber.controller.close();
+    }
   }
 
-  /// Stops local expiry resources.
-  void dispose() => _pruneTimer.cancel();
+  /// Stops pruning and closes every open presence stream.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _pruneTimer.cancel();
+    final subscribers = _subscribers.values
+        .expand((entries) => entries)
+        .toList(growable: false);
+    _subscribers.clear();
+    _entries.clear();
+    for (final subscriber in subscribers) {
+      if (!subscriber.controller.isClosed) {
+        unawaited(subscriber.controller.close());
+      }
+    }
+  }
 
   List<LiveParticipant> _participants(String channel) =>
       (_entries[channel]?.values ?? const <_PresenceEntry>[])
@@ -106,7 +126,9 @@ class LivePresenceRegistry {
     for (final subscriber in List<LivePresenceSubscriber>.from(
       _subscribers[channel] ?? const {},
     )) {
-      if (!identical(subscriber, except)) subscriber.controller.add(frame);
+      if (!identical(subscriber, except) && !subscriber.controller.isClosed) {
+        subscriber.controller.add(frame);
+      }
     }
   }
 
@@ -128,7 +150,9 @@ class LivePresenceRegistry {
             entry.subscribers,
           )) {
             _subscribers[channel]?.remove(subscriber);
-            unawaited(subscriber.controller.close());
+            if (!subscriber.controller.isClosed) {
+              unawaited(subscriber.controller.close());
+            }
           }
           entry.subscribers.clear();
         }

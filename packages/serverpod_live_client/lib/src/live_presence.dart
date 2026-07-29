@@ -33,7 +33,7 @@ class LivePresence {
   bool _disposed = false;
 
   /// Current participants ordered by display name.
-  List<LiveParticipant> get participants => _ordered();
+  List<LiveParticipant> get participants => List.unmodifiable(_ordered());
 
   /// Emits an immutable roster for every server presence frame.
   Stream<List<LiveParticipant>> get changes => _changes.stream;
@@ -46,7 +46,11 @@ class LivePresence {
     if (_subscription != null) return;
     _subscription = _open(join).listen(
       _apply,
-      onDone: () => _subscription = null,
+      onDone: () {
+        _subscription = null;
+        _timer?.cancel();
+        _timer = null;
+      },
     );
     _timer = Timer.periodic(
       heartbeatInterval,

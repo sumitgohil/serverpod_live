@@ -65,7 +65,11 @@ class LiveCollection<T> {
       StreamController<List<T>>.broadcast();
   StreamSubscription<LiveChannelEvent<LiveCollectionMutation<T>>>? _events;
   StreamSubscription<LiveChannelStatus>? _statuses;
+  final List<LiveChannelEvent<LiveCollectionMutation<T>>> _bufferedEvents = [];
+  Future<void>? _refreshOperation;
   bool _started = false;
+  bool _refreshing = false;
+  bool _disposed = false;
 
   /// Ordered immutable collection items.
   List<T> get items => List.unmodifiable(_orderedItems());
@@ -87,8 +91,12 @@ class LiveCollection<T> {
     if (_started) return;
     _started = true;
     _events = _channel.events.listen((event) {
-      _apply(event.value);
-      _emit();
+      if (_refreshing) {
+        _bufferedEvents.add(event);
+      } else {
+        _apply(event.value);
+        _emit();
+      }
     });
     _statuses = _channel.statuses.listen((status) {
       if (status == LiveChannelStatus.resyncRequired) {
@@ -100,12 +108,15 @@ class LiveCollection<T> {
 
   /// Reloads the authoritative snapshot and resumes from its cursor.
   Future<void> refresh() async {
-    final snapshot = await _loadSnapshot();
-    _itemsById
-      ..clear()
-      ..addEntries(snapshot.items.map((item) => MapEntry(_itemId(item), item)));
-    _emit();
-    await _channel.restartFrom(snapshot.cursor);
+    final operation = _refreshOperation;
+    if (operation != null) return operation;
+    final next = _refresh();
+    _refreshOperation = next;
+    try {
+      await next;
+    } finally {
+      if (identical(_refreshOperation, next)) _refreshOperation = null;
+    }
   }
 
   /// Pauses durable mutation delivery without clearing local state.
@@ -116,10 +127,58 @@ class LiveCollection<T> {
 
   /// Releases channel and listener resources.
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     await _events?.cancel();
     await _statuses?.cancel();
     await _channel.dispose();
     await _changes.close();
+  }
+
+  Future<void> _refresh() async {
+    _refreshing = true;
+    try {
+      final snapshot = await _loadSnapshot();
+      if (_disposed) return;
+      _itemsById
+        ..clear()
+        ..addEntries(
+          snapshot.items.map((item) => MapEntry(_itemId(item), item)),
+        );
+      _emit();
+      final buffered = _drainBufferedAfter(snapshot.cursor);
+      if (buffered.isNotEmpty) {
+        for (final event in buffered) {
+          _apply(event.value);
+        }
+        _emit();
+      }
+      await _channel.restartFrom(
+        buffered.isEmpty ? snapshot.cursor : buffered.last.cursor,
+      );
+      final postRestart = _drainBufferedAfter(_channel.lastCursor);
+      if (postRestart.isNotEmpty) {
+        for (final event in postRestart) {
+          _apply(event.value);
+        }
+        _emit();
+      }
+    } catch (_) {
+      // Preserve events received while a failed snapshot request was in
+      // progress. They still advance the existing authoritative local state.
+      if (!_disposed && _bufferedEvents.isNotEmpty) {
+        final buffered = _bufferedEvents.toList()
+          ..sort((left, right) => left.cursor.compareTo(right.cursor));
+        _bufferedEvents.clear();
+        for (final event in buffered) {
+          _apply(event.value);
+        }
+        _emit();
+      }
+      rethrow;
+    } finally {
+      _refreshing = false;
+    }
   }
 
   void _apply(LiveCollectionMutation<T> mutation) {
@@ -130,6 +189,16 @@ class LiveCollection<T> {
       case LiveCollectionMutationKind.remove:
         _itemsById.remove(mutation.itemId);
     }
+  }
+
+  List<LiveChannelEvent<LiveCollectionMutation<T>>> _drainBufferedAfter(
+    int cursor,
+  ) {
+    final buffered =
+        _bufferedEvents.where((event) => event.cursor > cursor).toList()
+          ..sort((left, right) => left.cursor.compareTo(right.cursor));
+    _bufferedEvents.clear();
+    return buffered;
   }
 
   List<T> _orderedItems() {

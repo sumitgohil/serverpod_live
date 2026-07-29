@@ -14,13 +14,16 @@ class LiveConnectionRegistry {
   }
 
   /// Removes a subscriber and closes its stream.
-  Future<void> remove(String channel, LiveSubscriber subscriber) async {
+  Future<void> remove(String channel, LiveSubscriber subscriber) {
     final subscribers = _subscribers[channel];
     subscribers?.remove(subscriber);
     if (subscribers != null && subscribers.isEmpty) {
       _subscribers.remove(channel);
     }
-    await subscriber.close();
+    // A stream cancellation invokes the enclosing async generator's finally
+    // block. Awaiting close here can then wait on that same cancellation.
+    unawaited(subscriber.close());
+    return Future<void>.value();
   }
 
   /// Delivers a committed event to all local subscribers of its channel.
@@ -43,6 +46,7 @@ class LiveSubscriber {
   }
 
   void addReplay(LiveEvent event) {
+    if (controller.isClosed) return;
     controller.add(LiveFrame(kind: LiveFrameKind.event, event: event));
   }
 
@@ -56,6 +60,7 @@ class LiveSubscriber {
   }
 
   void synchronized(int cursor) {
+    if (controller.isClosed) return;
     controller.add(
       LiveFrame(kind: LiveFrameKind.synchronized, cursor: cursor),
     );
@@ -67,6 +72,7 @@ class LiveSubscriber {
   }
 
   void resyncRequired(String message) {
+    if (controller.isClosed) return;
     controller.add(
       LiveFrame(kind: LiveFrameKind.resyncRequired, message: message),
     );
@@ -74,11 +80,13 @@ class LiveSubscriber {
   }
 
   void authorizationDenied() {
+    if (controller.isClosed) return;
     controller.add(LiveFrame(kind: LiveFrameKind.authorizationDenied));
     unawaited(controller.close());
   }
 
   void _add(LiveFrame frame) {
+    if (controller.isClosed) return;
     if (_ready) {
       controller.add(frame);
     } else {

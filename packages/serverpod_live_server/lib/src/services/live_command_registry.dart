@@ -1,6 +1,7 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import 'live_channel_lock.dart';
 
 /// Authorizes a specific client command.
 typedef LiveCommandAuthorization =
@@ -69,6 +70,7 @@ class _LiveCommandDefinition {
 /// Registry of server-owned client command handlers.
 class LiveCommandRegistry {
   final Map<String, _LiveCommandDefinition> _definitions = {};
+  final LiveChannelLock _receiptLock = LiveChannelLock();
 
   /// Registers [commandType] exactly once for this live server instance.
   void register({
@@ -97,17 +99,6 @@ class LiveCommandRegistry {
     Session session,
     LiveCommandRequest request,
   ) async {
-    final definition = _definitions[request.commandType];
-    if (definition == null) {
-      return LiveCommandExecution(
-        receipt: LiveCommandReceipt(
-          commandId: request.commandId,
-          accepted: false,
-          message: 'Unknown command type.',
-        ),
-        events: const [],
-      );
-    }
     final actorKey = _actorKey(session, request);
     if (actorKey == null) {
       return LiveCommandExecution(
@@ -120,52 +111,74 @@ class LiveCommandRegistry {
       );
     }
 
-    return DatabaseUtil.runInTransactionOrSavepoint(
-      session.db,
-      null,
-      (transaction) async {
-        final existing = await LiveCommandReceiptRecord.db.findFirstRow(
-          session,
-          where: (table) =>
-              table.actorKey.equals(actorKey) &
-              table.commandId.equals(request.commandId),
-          transaction: transaction,
-          lockMode: LockMode.forUpdate,
-        );
-        if (existing != null) {
-          return LiveCommandExecution(
-            receipt: _receipt(existing),
-            events: const [],
+    return _receiptLock.synchronized(
+      'command:$actorKey:${request.commandId}',
+      () => DatabaseUtil.runInTransactionOrSavepoint(
+        session.db,
+        null,
+        (transaction) async {
+          final existing = await LiveCommandReceiptRecord.db.findFirstRow(
+            session,
+            where: (table) =>
+                table.actorKey.equals(actorKey) &
+                table.commandId.equals(request.commandId),
+            transaction: transaction,
+            lockMode: LockMode.forUpdate,
           );
-        }
+          if (existing != null) {
+            return LiveCommandExecution(
+              receipt: _receipt(existing),
+              events: const [],
+            );
+          }
 
-        final authorized = await definition.authorize(session, request);
-        final result = authorized
-            ? await definition.handle(session, request, transaction)
-            : const LiveCommandResult.rejected('Command access denied.');
-        if (!result.accepted && result.events.isNotEmpty) {
-          throw StateError('Rejected commands cannot publish durable events.');
-        }
-        final record = await LiveCommandReceiptRecord.db.insertRow(
-          session,
-          LiveCommandReceiptRecord(
-            actorKey: actorKey,
-            commandId: request.commandId,
-            accepted: result.accepted,
-            message: result.message,
-            eventCursor: result.eventCursor,
-          ),
-          transaction: transaction,
-        );
-        return LiveCommandExecution(
-          receipt: _receipt(record),
-          events: List.unmodifiable(result.events),
-        );
-      },
-      settings: const TransactionSettings(
-        isolationLevel: IsolationLevel.serializable,
+          final definition = _definitions[request.commandType];
+          final result = definition == null
+              ? const LiveCommandResult.rejected('Unknown command type.')
+              : await _executeDefinition(
+                  definition,
+                  session,
+                  request,
+                  transaction,
+                );
+          if (!result.accepted && result.events.isNotEmpty) {
+            throw StateError(
+              'Rejected commands cannot publish durable events.',
+            );
+          }
+          final record = await LiveCommandReceiptRecord.db.insertRow(
+            session,
+            LiveCommandReceiptRecord(
+              actorKey: actorKey,
+              commandId: request.commandId,
+              accepted: result.accepted,
+              message: result.message,
+              eventCursor: result.eventCursor,
+            ),
+            transaction: transaction,
+          );
+          return LiveCommandExecution(
+            receipt: _receipt(record),
+            events: List.unmodifiable(result.events),
+          );
+        },
+        settings: const TransactionSettings(
+          isolationLevel: IsolationLevel.serializable,
+        ),
       ),
     );
+  }
+
+  Future<LiveCommandResult> _executeDefinition(
+    _LiveCommandDefinition definition,
+    Session session,
+    LiveCommandRequest request,
+    Transaction transaction,
+  ) async {
+    final authorized = await definition.authorize(session, request);
+    return authorized
+        ? definition.handle(session, request, transaction)
+        : const LiveCommandResult.rejected('Command access denied.');
   }
 
   String? _actorKey(Session session, LiveCommandRequest request) {
