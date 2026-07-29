@@ -12,8 +12,10 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _i1;
 import '../endpoints/live_endpoint.dart' as _i2;
-import 'package:serverpod_live_server/src/generated/live_subscription.dart'
+import 'package:serverpod_live_server/src/generated/live_command_request.dart'
     as _i3;
+import 'package:serverpod_live_server/src/generated/live_subscription.dart'
+    as _i4;
 
 class Endpoints extends _i1.EndpointDispatch {
   @override
@@ -30,12 +32,30 @@ class Endpoints extends _i1.EndpointDispatch {
       name: 'live',
       endpoint: endpoints['live']!,
       methodConnectors: {
+        'command': _i1.MethodConnector(
+          name: 'command',
+          params: {
+            'request': _i1.ParameterDescription(
+              name: 'request',
+              type: _i1.getType<_i3.LiveCommandRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['live'] as _i2.LiveEndpoint).command(
+                session,
+                params['request'],
+              ),
+        ),
         'subscribe': _i1.MethodStreamConnector(
           name: 'subscribe',
           params: {
             'subscription': _i1.ParameterDescription(
               name: 'subscription',
-              type: _i1.getType<_i3.LiveSubscription>(),
+              type: _i1.getType<_i4.LiveSubscription>(),
               nullable: false,
             ),
           },

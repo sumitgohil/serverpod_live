@@ -5,6 +5,7 @@ import 'package:serverpod/serverpod.dart';
 import '../generated/protocol.dart';
 import 'live_authorization.dart';
 import 'live_channel_lock.dart';
+import 'live_command_registry.dart';
 import 'live_connection_registry.dart';
 import 'live_event_store.dart';
 import 'live_retention.dart';
@@ -44,6 +45,9 @@ class LiveServer {
   final LiveChannelLock _channelLock = LiveChannelLock();
   final LiveConnectionRegistry _connections = LiveConnectionRegistry();
 
+  /// Server-owned command handlers available to connected clients.
+  final LiveCommandRegistry commands = LiveCommandRegistry();
+
   /// Persists [eventType] and [payloadJson] with [mutate], then fan-outs it.
   Future<LiveEvent> publish(
     Session session, {
@@ -81,6 +85,14 @@ class LiveServer {
   /// Reads the current cursor for an application snapshot.
   Future<int> currentCursor(Session session, String channel) {
     return _store.currentCursor(session, channel);
+  }
+
+  /// Executes a registered idempotent client command.
+  Future<LiveCommandReceipt> executeCommand(
+    Session session,
+    LiveCommandRequest request,
+  ) {
+    return commands.execute(session, request);
   }
 
   /// Opens a subscription that reauthorizes and replays from its cursor.

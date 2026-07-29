@@ -15,6 +15,10 @@ import 'dart:async' as _i2;
 import 'package:serverpod_live_client/src/protocol/live_frame.dart' as _i3;
 import 'package:serverpod_live_client/src/protocol/live_subscription.dart'
     as _i4;
+import 'package:serverpod_live_client/src/protocol/live_command_receipt.dart'
+    as _i5;
+import 'package:serverpod_live_client/src/protocol/live_command_request.dart'
+    as _i6;
 
 /// Opens a durable, resumable subscription for one application channel.
 /// {@category Endpoint}
@@ -33,6 +37,14 @@ class EndpointLive extends _i1.EndpointRef {
         'subscribe',
         {'subscription': subscription},
         {},
+      );
+
+  /// Submits a client command to a registered trusted server handler.
+  _i2.Future<_i5.LiveCommandReceipt> command(_i6.LiveCommandRequest request) =>
+      caller.callServerEndpoint<_i5.LiveCommandReceipt>(
+        'serverpod_live.live',
+        'command',
+        {'request': request},
       );
 }
 

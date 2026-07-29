@@ -10,6 +10,7 @@ resolution: workspace
 
 dependencies:
   serverpod_client: 3.4.11
+  uuid: ^4.5.2
 
 dev_dependencies:
   test: ^1.25.5

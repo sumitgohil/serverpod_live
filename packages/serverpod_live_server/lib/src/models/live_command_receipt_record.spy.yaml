@@ -1,0 +1,16 @@
+### Internal idempotency record for a client command.
+class: LiveCommandReceiptRecord
+table: serverpod_live_command_receipt
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  actorKey: String
+  commandId: UuidValue
+  accepted: bool
+  message: String?
+  eventCursor: int?
+  createdAt: DateTime, default=now
+
+indexes:
+  serverpod_live_command_receipt_actor_command_unique:
+    fields: actorKey, commandId
+    unique: true

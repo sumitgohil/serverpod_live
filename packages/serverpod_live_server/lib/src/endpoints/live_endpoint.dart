@@ -14,4 +14,12 @@ class LiveEndpoint extends Endpoint {
   ) {
     return LiveServer.instance.subscribe(session, subscription);
   }
+
+  /// Submits a client command to a registered trusted server handler.
+  Future<LiveCommandReceipt> command(
+    Session session,
+    LiveCommandRequest request,
+  ) {
+    return LiveServer.instance.executeCommand(session, request);
+  }
 }

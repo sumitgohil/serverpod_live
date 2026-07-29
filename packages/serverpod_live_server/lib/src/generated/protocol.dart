@@ -13,12 +13,18 @@
 import 'package:serverpod/serverpod.dart' as _i1;
 import 'package:serverpod/protocol.dart' as _i2;
 import 'live_channel_cursor.dart' as _i3;
-import 'live_durable_event.dart' as _i4;
-import 'live_event.dart' as _i5;
-import 'live_frame.dart' as _i6;
-import 'live_frame_kind.dart' as _i7;
-import 'live_subscription.dart' as _i8;
+import 'live_command_receipt.dart' as _i4;
+import 'live_command_receipt_record.dart' as _i5;
+import 'live_command_request.dart' as _i6;
+import 'live_durable_event.dart' as _i7;
+import 'live_event.dart' as _i8;
+import 'live_frame.dart' as _i9;
+import 'live_frame_kind.dart' as _i10;
+import 'live_subscription.dart' as _i11;
 export 'live_channel_cursor.dart';
+export 'live_command_receipt.dart';
+export 'live_command_receipt_record.dart';
+export 'live_command_request.dart';
 export 'live_durable_event.dart';
 export 'live_event.dart';
 export 'live_frame.dart';
@@ -81,6 +87,92 @@ class Protocol extends _i1.SerializationManagerServer {
             _i2.IndexElementDefinition(
               type: _i2.IndexElementDefinitionType.column,
               definition: 'channel',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'serverpod_live_command_receipt',
+      dartName: 'LiveCommandReceiptRecord',
+      schema: 'public',
+      module: 'serverpod_live',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'gen_random_uuid_v7()',
+        ),
+        _i2.ColumnDefinition(
+          name: 'actorKey',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'commandId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accepted',
+          columnType: _i2.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _i2.ColumnDefinition(
+          name: 'message',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'eventCursor',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'CURRENT_TIMESTAMP',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'serverpod_live_command_receipt_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'serverpod_live_command_receipt_actor_command_unique',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'actorKey',
+            ),
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'commandId',
             ),
           ],
           type: 'btree',
@@ -221,38 +313,57 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i3.LiveChannelCursor) {
       return _i3.LiveChannelCursor.fromJson(data) as T;
     }
-    if (t == _i4.LiveDurableEvent) {
-      return _i4.LiveDurableEvent.fromJson(data) as T;
+    if (t == _i4.LiveCommandReceipt) {
+      return _i4.LiveCommandReceipt.fromJson(data) as T;
     }
-    if (t == _i5.LiveEvent) {
-      return _i5.LiveEvent.fromJson(data) as T;
+    if (t == _i5.LiveCommandReceiptRecord) {
+      return _i5.LiveCommandReceiptRecord.fromJson(data) as T;
     }
-    if (t == _i6.LiveFrame) {
-      return _i6.LiveFrame.fromJson(data) as T;
+    if (t == _i6.LiveCommandRequest) {
+      return _i6.LiveCommandRequest.fromJson(data) as T;
     }
-    if (t == _i7.LiveFrameKind) {
-      return _i7.LiveFrameKind.fromJson(data) as T;
+    if (t == _i7.LiveDurableEvent) {
+      return _i7.LiveDurableEvent.fromJson(data) as T;
     }
-    if (t == _i8.LiveSubscription) {
-      return _i8.LiveSubscription.fromJson(data) as T;
+    if (t == _i8.LiveEvent) {
+      return _i8.LiveEvent.fromJson(data) as T;
+    }
+    if (t == _i9.LiveFrame) {
+      return _i9.LiveFrame.fromJson(data) as T;
+    }
+    if (t == _i10.LiveFrameKind) {
+      return _i10.LiveFrameKind.fromJson(data) as T;
+    }
+    if (t == _i11.LiveSubscription) {
+      return _i11.LiveSubscription.fromJson(data) as T;
     }
     if (t == _i1.getType<_i3.LiveChannelCursor?>()) {
       return (data != null ? _i3.LiveChannelCursor.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i4.LiveDurableEvent?>()) {
-      return (data != null ? _i4.LiveDurableEvent.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i4.LiveCommandReceipt?>()) {
+      return (data != null ? _i4.LiveCommandReceipt.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i5.LiveEvent?>()) {
-      return (data != null ? _i5.LiveEvent.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i5.LiveCommandReceiptRecord?>()) {
+      return (data != null ? _i5.LiveCommandReceiptRecord.fromJson(data) : null)
+          as T;
     }
-    if (t == _i1.getType<_i6.LiveFrame?>()) {
-      return (data != null ? _i6.LiveFrame.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i6.LiveCommandRequest?>()) {
+      return (data != null ? _i6.LiveCommandRequest.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i7.LiveFrameKind?>()) {
-      return (data != null ? _i7.LiveFrameKind.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i7.LiveDurableEvent?>()) {
+      return (data != null ? _i7.LiveDurableEvent.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i8.LiveSubscription?>()) {
-      return (data != null ? _i8.LiveSubscription.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i8.LiveEvent?>()) {
+      return (data != null ? _i8.LiveEvent.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i9.LiveFrame?>()) {
+      return (data != null ? _i9.LiveFrame.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i10.LiveFrameKind?>()) {
+      return (data != null ? _i10.LiveFrameKind.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i11.LiveSubscription?>()) {
+      return (data != null ? _i11.LiveSubscription.fromJson(data) : null) as T;
     }
     try {
       return _i2.Protocol().deserialize<T>(data, t);
@@ -263,11 +374,14 @@ class Protocol extends _i1.SerializationManagerServer {
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _i3.LiveChannelCursor => 'LiveChannelCursor',
-      _i4.LiveDurableEvent => 'LiveDurableEvent',
-      _i5.LiveEvent => 'LiveEvent',
-      _i6.LiveFrame => 'LiveFrame',
-      _i7.LiveFrameKind => 'LiveFrameKind',
-      _i8.LiveSubscription => 'LiveSubscription',
+      _i4.LiveCommandReceipt => 'LiveCommandReceipt',
+      _i5.LiveCommandReceiptRecord => 'LiveCommandReceiptRecord',
+      _i6.LiveCommandRequest => 'LiveCommandRequest',
+      _i7.LiveDurableEvent => 'LiveDurableEvent',
+      _i8.LiveEvent => 'LiveEvent',
+      _i9.LiveFrame => 'LiveFrame',
+      _i10.LiveFrameKind => 'LiveFrameKind',
+      _i11.LiveSubscription => 'LiveSubscription',
       _ => null,
     };
   }
@@ -287,15 +401,21 @@ class Protocol extends _i1.SerializationManagerServer {
     switch (data) {
       case _i3.LiveChannelCursor():
         return 'LiveChannelCursor';
-      case _i4.LiveDurableEvent():
+      case _i4.LiveCommandReceipt():
+        return 'LiveCommandReceipt';
+      case _i5.LiveCommandReceiptRecord():
+        return 'LiveCommandReceiptRecord';
+      case _i6.LiveCommandRequest():
+        return 'LiveCommandRequest';
+      case _i7.LiveDurableEvent():
         return 'LiveDurableEvent';
-      case _i5.LiveEvent():
+      case _i8.LiveEvent():
         return 'LiveEvent';
-      case _i6.LiveFrame():
+      case _i9.LiveFrame():
         return 'LiveFrame';
-      case _i7.LiveFrameKind():
+      case _i10.LiveFrameKind():
         return 'LiveFrameKind';
-      case _i8.LiveSubscription():
+      case _i11.LiveSubscription():
         return 'LiveSubscription';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -314,20 +434,29 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName == 'LiveChannelCursor') {
       return deserialize<_i3.LiveChannelCursor>(data['data']);
     }
+    if (dataClassName == 'LiveCommandReceipt') {
+      return deserialize<_i4.LiveCommandReceipt>(data['data']);
+    }
+    if (dataClassName == 'LiveCommandReceiptRecord') {
+      return deserialize<_i5.LiveCommandReceiptRecord>(data['data']);
+    }
+    if (dataClassName == 'LiveCommandRequest') {
+      return deserialize<_i6.LiveCommandRequest>(data['data']);
+    }
     if (dataClassName == 'LiveDurableEvent') {
-      return deserialize<_i4.LiveDurableEvent>(data['data']);
+      return deserialize<_i7.LiveDurableEvent>(data['data']);
     }
     if (dataClassName == 'LiveEvent') {
-      return deserialize<_i5.LiveEvent>(data['data']);
+      return deserialize<_i8.LiveEvent>(data['data']);
     }
     if (dataClassName == 'LiveFrame') {
-      return deserialize<_i6.LiveFrame>(data['data']);
+      return deserialize<_i9.LiveFrame>(data['data']);
     }
     if (dataClassName == 'LiveFrameKind') {
-      return deserialize<_i7.LiveFrameKind>(data['data']);
+      return deserialize<_i10.LiveFrameKind>(data['data']);
     }
     if (dataClassName == 'LiveSubscription') {
-      return deserialize<_i8.LiveSubscription>(data['data']);
+      return deserialize<_i11.LiveSubscription>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -347,8 +476,10 @@ class Protocol extends _i1.SerializationManagerServer {
     switch (t) {
       case _i3.LiveChannelCursor:
         return _i3.LiveChannelCursor.t;
-      case _i4.LiveDurableEvent:
-        return _i4.LiveDurableEvent.t;
+      case _i5.LiveCommandReceiptRecord:
+        return _i5.LiveCommandReceiptRecord.t;
+      case _i7.LiveDurableEvent:
+        return _i7.LiveDurableEvent.t;
     }
     return null;
   }

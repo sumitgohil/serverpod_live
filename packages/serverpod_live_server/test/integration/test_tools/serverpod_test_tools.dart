@@ -18,6 +18,10 @@ import 'package:serverpod_live_server/src/generated/live_frame.dart' as _i4;
 import 'package:serverpod_live_server/src/generated/live_subscription.dart'
     as _i5;
 import 'dart:convert' as _i6;
+import 'package:serverpod_live_server/src/generated/live_command_receipt.dart'
+    as _i7;
+import 'package:serverpod_live_server/src/generated/live_command_request.dart'
+    as _i8;
 import 'package:serverpod_live_server/src/generated/protocol.dart';
 import 'package:serverpod_live_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -193,5 +197,36 @@ class _LiveEndpoint {
       _localTestStreamManager.outputStreamController,
     );
     return _localTestStreamManager.outputStreamController.stream;
+  }
+
+  _i3.Future<_i7.LiveCommandReceipt> command(
+    _i1.TestSessionBuilder sessionBuilder,
+    _i8.LiveCommandRequest request,
+  ) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'live',
+            method: 'command',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'live',
+          methodName: 'command',
+          parameters: _i1.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _i3.Future<_i7.LiveCommandReceipt>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
   }
 }

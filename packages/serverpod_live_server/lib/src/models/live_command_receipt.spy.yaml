@@ -1,0 +1,7 @@
+### The durable outcome of a client command.
+class: LiveCommandReceipt
+fields:
+  commandId: UuidValue
+  accepted: bool
+  message: String?
+  eventCursor: int?

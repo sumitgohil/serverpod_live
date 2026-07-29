@@ -1,0 +1,13 @@
+### A client-originated request handled by a trusted server command handler.
+class: LiveCommandRequest
+fields:
+  ### Client-generated id used to make command retries idempotent.
+  commandId: UuidValue
+  ### Registered command name.
+  commandType: String
+  ### Target application channel.
+  channel: String
+  ### JSON encoded command payload.
+  payloadJson: String
+  ### Required stable identity for anonymous command callers.
+  anonymousParticipantId: String?
