@@ -1,5 +1,6 @@
 name: serverpod_live_flutter
 description: "A new Flutter package project."
+publish_to: none
 version: 0.0.1
 homepage:
 
@@ -12,6 +13,8 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  serverpod_live_client:
+    path: ../serverpod_live_client
 
 dev_dependencies:
   flutter_test:
