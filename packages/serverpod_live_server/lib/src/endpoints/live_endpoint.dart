@@ -22,4 +22,14 @@ class LiveEndpoint extends Endpoint {
   ) {
     return LiveServer.instance.executeCommand(session, request);
   }
+
+  /// Streams ephemeral local channel presence.
+  Stream<LivePresenceFrame> joinPresence(
+    Session session,
+    LivePresenceJoin join,
+  ) => LiveServer.instance.joinPresence(session, join);
+
+  /// Refreshes a participant heartbeat and metadata.
+  Future<void> heartbeatPresence(Session session, LivePresenceJoin join) =>
+      LiveServer.instance.heartbeatPresence(session, join);
 }

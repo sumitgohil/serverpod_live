@@ -1,0 +1,7 @@
+### A currently present channel participant.
+class: LiveParticipant
+fields:
+  id: String
+  displayName: String
+  metadataJson: String?
+  expiresAt: DateTime

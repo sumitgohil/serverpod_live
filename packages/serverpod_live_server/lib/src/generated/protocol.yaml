@@ -1,3 +1,5 @@
 live:
   - subscribe:
   - command:
+  - joinPresence:
+  - heartbeatPresence:

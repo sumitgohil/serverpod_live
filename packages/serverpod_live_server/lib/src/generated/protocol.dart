@@ -20,7 +20,11 @@ import 'live_durable_event.dart' as _i7;
 import 'live_event.dart' as _i8;
 import 'live_frame.dart' as _i9;
 import 'live_frame_kind.dart' as _i10;
-import 'live_subscription.dart' as _i11;
+import 'live_participant.dart' as _i11;
+import 'live_presence_frame.dart' as _i12;
+import 'live_presence_frame_kind.dart' as _i13;
+import 'live_presence_join.dart' as _i14;
+import 'live_subscription.dart' as _i15;
 export 'live_channel_cursor.dart';
 export 'live_command_receipt.dart';
 export 'live_command_receipt_record.dart';
@@ -29,6 +33,10 @@ export 'live_durable_event.dart';
 export 'live_event.dart';
 export 'live_frame.dart';
 export 'live_frame_kind.dart';
+export 'live_participant.dart';
+export 'live_presence_frame.dart';
+export 'live_presence_frame_kind.dart';
+export 'live_presence_join.dart';
 export 'live_subscription.dart';
 
 class Protocol extends _i1.SerializationManagerServer {
@@ -334,8 +342,20 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i10.LiveFrameKind) {
       return _i10.LiveFrameKind.fromJson(data) as T;
     }
-    if (t == _i11.LiveSubscription) {
-      return _i11.LiveSubscription.fromJson(data) as T;
+    if (t == _i11.LiveParticipant) {
+      return _i11.LiveParticipant.fromJson(data) as T;
+    }
+    if (t == _i12.LivePresenceFrame) {
+      return _i12.LivePresenceFrame.fromJson(data) as T;
+    }
+    if (t == _i13.LivePresenceFrameKind) {
+      return _i13.LivePresenceFrameKind.fromJson(data) as T;
+    }
+    if (t == _i14.LivePresenceJoin) {
+      return _i14.LivePresenceJoin.fromJson(data) as T;
+    }
+    if (t == _i15.LiveSubscription) {
+      return _i15.LiveSubscription.fromJson(data) as T;
     }
     if (t == _i1.getType<_i3.LiveChannelCursor?>()) {
       return (data != null ? _i3.LiveChannelCursor.fromJson(data) : null) as T;
@@ -362,8 +382,35 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i1.getType<_i10.LiveFrameKind?>()) {
       return (data != null ? _i10.LiveFrameKind.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i11.LiveSubscription?>()) {
-      return (data != null ? _i11.LiveSubscription.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i11.LiveParticipant?>()) {
+      return (data != null ? _i11.LiveParticipant.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i12.LivePresenceFrame?>()) {
+      return (data != null ? _i12.LivePresenceFrame.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i13.LivePresenceFrameKind?>()) {
+      return (data != null ? _i13.LivePresenceFrameKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _i1.getType<_i14.LivePresenceJoin?>()) {
+      return (data != null ? _i14.LivePresenceJoin.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i15.LiveSubscription?>()) {
+      return (data != null ? _i15.LiveSubscription.fromJson(data) : null) as T;
+    }
+    if (t == List<_i11.LiveParticipant>) {
+      return (data as List)
+              .map((e) => deserialize<_i11.LiveParticipant>(e))
+              .toList()
+          as T;
+    }
+    if (t == _i1.getType<List<_i11.LiveParticipant>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_i11.LiveParticipant>(e))
+                    .toList()
+              : null)
+          as T;
     }
     try {
       return _i2.Protocol().deserialize<T>(data, t);
@@ -381,7 +428,11 @@ class Protocol extends _i1.SerializationManagerServer {
       _i8.LiveEvent => 'LiveEvent',
       _i9.LiveFrame => 'LiveFrame',
       _i10.LiveFrameKind => 'LiveFrameKind',
-      _i11.LiveSubscription => 'LiveSubscription',
+      _i11.LiveParticipant => 'LiveParticipant',
+      _i12.LivePresenceFrame => 'LivePresenceFrame',
+      _i13.LivePresenceFrameKind => 'LivePresenceFrameKind',
+      _i14.LivePresenceJoin => 'LivePresenceJoin',
+      _i15.LiveSubscription => 'LiveSubscription',
       _ => null,
     };
   }
@@ -415,7 +466,15 @@ class Protocol extends _i1.SerializationManagerServer {
         return 'LiveFrame';
       case _i10.LiveFrameKind():
         return 'LiveFrameKind';
-      case _i11.LiveSubscription():
+      case _i11.LiveParticipant():
+        return 'LiveParticipant';
+      case _i12.LivePresenceFrame():
+        return 'LivePresenceFrame';
+      case _i13.LivePresenceFrameKind():
+        return 'LivePresenceFrameKind';
+      case _i14.LivePresenceJoin():
+        return 'LivePresenceJoin';
+      case _i15.LiveSubscription():
         return 'LiveSubscription';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -455,8 +514,20 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName == 'LiveFrameKind') {
       return deserialize<_i10.LiveFrameKind>(data['data']);
     }
+    if (dataClassName == 'LiveParticipant') {
+      return deserialize<_i11.LiveParticipant>(data['data']);
+    }
+    if (dataClassName == 'LivePresenceFrame') {
+      return deserialize<_i12.LivePresenceFrame>(data['data']);
+    }
+    if (dataClassName == 'LivePresenceFrameKind') {
+      return deserialize<_i13.LivePresenceFrameKind>(data['data']);
+    }
+    if (dataClassName == 'LivePresenceJoin') {
+      return deserialize<_i14.LivePresenceJoin>(data['data']);
+    }
     if (dataClassName == 'LiveSubscription') {
-      return deserialize<_i11.LiveSubscription>(data['data']);
+      return deserialize<_i15.LiveSubscription>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);

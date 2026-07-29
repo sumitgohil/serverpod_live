@@ -1,0 +1,76 @@
+import 'dart:async';
+
+import 'package:serverpod_live_client/src/protocol/protocol.dart';
+
+/// Local state for an ephemeral participant roster.
+class LivePresence {
+  /// Creates presence using generated module transport.
+  LivePresence(
+    Caller caller, {
+    required this.join,
+    this.heartbeatInterval = const Duration(seconds: 10),
+  }) : _open = caller.live.joinPresence,
+       _heartbeat = caller.live.heartbeatPresence;
+
+  final LivePresenceJoin join;
+  final Duration heartbeatInterval;
+  final Stream<LivePresenceFrame> Function(LivePresenceJoin join) _open;
+  final Future<void> Function(LivePresenceJoin join) _heartbeat;
+  final Map<String, LiveParticipant> _participants = {};
+  final StreamController<List<LiveParticipant>> _changes =
+      StreamController<List<LiveParticipant>>.broadcast();
+  StreamSubscription<LivePresenceFrame>? _subscription;
+  Timer? _timer;
+
+  /// Current participants ordered by display name.
+  List<LiveParticipant> get participants => _ordered();
+
+  /// Emits an immutable roster for every server presence frame.
+  Stream<List<LiveParticipant>> get changes => _changes.stream;
+
+  /// Starts presence and periodic server heartbeats.
+  void start() {
+    if (_subscription != null) return;
+    _subscription = _open(join).listen(_apply);
+    _timer = Timer.periodic(
+      heartbeatInterval,
+      (_) => unawaited(_heartbeat(join)),
+    );
+  }
+
+  /// Stops heartbeat, stream subscription, and roster listeners.
+  Future<void> dispose() async {
+    _timer?.cancel();
+    _timer = null;
+    await _subscription?.cancel();
+    _subscription = null;
+    await _changes.close();
+  }
+
+  void _apply(LivePresenceFrame frame) {
+    switch (frame.kind) {
+      case LivePresenceFrameKind.snapshot:
+        _participants
+          ..clear()
+          ..addEntries(
+            (frame.participants ?? []).map((item) => MapEntry(item.id, item)),
+          );
+      case LivePresenceFrameKind.entered:
+      case LivePresenceFrameKind.updated:
+        final participant = frame.participant;
+        if (participant != null) _participants[participant.id] = participant;
+      case LivePresenceFrameKind.left:
+        final participant = frame.participant;
+        if (participant != null) _participants.remove(participant.id);
+      case LivePresenceFrameKind.authorizationDenied:
+        return;
+    }
+    _changes.add(List.unmodifiable(_ordered()));
+  }
+
+  List<LiveParticipant> _ordered() {
+    final items = _participants.values.toList()
+      ..sort((left, right) => left.displayName.compareTo(right.displayName));
+    return items;
+  }
+}

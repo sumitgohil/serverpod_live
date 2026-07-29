@@ -19,6 +19,10 @@ import 'package:serverpod_live_client/src/protocol/live_command_receipt.dart'
     as _i5;
 import 'package:serverpod_live_client/src/protocol/live_command_request.dart'
     as _i6;
+import 'package:serverpod_live_client/src/protocol/live_presence_frame.dart'
+    as _i7;
+import 'package:serverpod_live_client/src/protocol/live_presence_join.dart'
+    as _i8;
 
 /// Opens a durable, resumable subscription for one application channel.
 /// {@category Endpoint}
@@ -45,6 +49,26 @@ class EndpointLive extends _i1.EndpointRef {
         'serverpod_live.live',
         'command',
         {'request': request},
+      );
+
+  /// Streams ephemeral local channel presence.
+  _i2.Stream<_i7.LivePresenceFrame> joinPresence(_i8.LivePresenceJoin join) =>
+      caller.callStreamingServerEndpoint<
+        _i2.Stream<_i7.LivePresenceFrame>,
+        _i7.LivePresenceFrame
+      >(
+        'serverpod_live.live',
+        'joinPresence',
+        {'join': join},
+        {},
+      );
+
+  /// Refreshes a participant heartbeat and metadata.
+  _i2.Future<void> heartbeatPresence(_i8.LivePresenceJoin join) =>
+      caller.callServerEndpoint<void>(
+        'serverpod_live.live',
+        'heartbeatPresence',
+        {'join': join},
       );
 }
 

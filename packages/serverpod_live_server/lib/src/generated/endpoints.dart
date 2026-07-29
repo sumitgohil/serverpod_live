@@ -14,8 +14,10 @@ import 'package:serverpod/serverpod.dart' as _i1;
 import '../endpoints/live_endpoint.dart' as _i2;
 import 'package:serverpod_live_server/src/generated/live_command_request.dart'
     as _i3;
-import 'package:serverpod_live_server/src/generated/live_subscription.dart'
+import 'package:serverpod_live_server/src/generated/live_presence_join.dart'
     as _i4;
+import 'package:serverpod_live_server/src/generated/live_subscription.dart'
+    as _i5;
 
 class Endpoints extends _i1.EndpointDispatch {
   @override
@@ -50,12 +52,31 @@ class Endpoints extends _i1.EndpointDispatch {
                 params['request'],
               ),
         ),
+        'heartbeatPresence': _i1.MethodConnector(
+          name: 'heartbeatPresence',
+          params: {
+            'join': _i1.ParameterDescription(
+              name: 'join',
+              type: _i1.getType<_i4.LivePresenceJoin>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['live'] as _i2.LiveEndpoint).heartbeatPresence(
+                    session,
+                    params['join'],
+                  ),
+        ),
         'subscribe': _i1.MethodStreamConnector(
           name: 'subscribe',
           params: {
             'subscription': _i1.ParameterDescription(
               name: 'subscription',
-              type: _i1.getType<_i4.LiveSubscription>(),
+              type: _i1.getType<_i5.LiveSubscription>(),
               nullable: false,
             ),
           },
@@ -69,6 +90,27 @@ class Endpoints extends _i1.EndpointDispatch {
               ) => (endpoints['live'] as _i2.LiveEndpoint).subscribe(
                 session,
                 params['subscription'],
+              ),
+        ),
+        'joinPresence': _i1.MethodStreamConnector(
+          name: 'joinPresence',
+          params: {
+            'join': _i1.ParameterDescription(
+              name: 'join',
+              type: _i1.getType<_i4.LivePresenceJoin>(),
+              nullable: false,
+            ),
+          },
+          streamParams: {},
+          returnType: _i1.MethodStreamReturnType.streamType,
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+                Map<String, Stream> streamParams,
+              ) => (endpoints['live'] as _i2.LiveEndpoint).joinPresence(
+                session,
+                params['join'],
               ),
         ),
       },

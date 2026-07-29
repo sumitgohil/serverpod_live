@@ -8,6 +8,8 @@ import 'live_channel_lock.dart';
 import 'live_command_registry.dart';
 import 'live_connection_registry.dart';
 import 'live_event_store.dart';
+import 'live_presence_config.dart';
+import 'live_presence_registry.dart';
 import 'live_retention.dart';
 import 'live_snapshot.dart';
 
@@ -16,7 +18,9 @@ class LiveServer {
   LiveServer._({
     required LiveAuthorization authorize,
     required this.retention,
-  }) : _authorize = authorize;
+    required LivePresenceConfig presence,
+  }) : _authorize = authorize,
+       _presence = LivePresenceRegistry(presence);
 
   static LiveServer? _instance;
 
@@ -25,8 +29,13 @@ class LiveServer {
     Serverpod pod, {
     required LiveAuthorization authorize,
     LiveRetention retention = const LiveRetention(maxEventsPerChannel: 1000),
+    LivePresenceConfig presence = const LivePresenceConfig(),
   }) {
-    final live = LiveServer._(authorize: authorize, retention: retention);
+    final live = LiveServer._(
+      authorize: authorize,
+      retention: retention,
+      presence: presence,
+    );
     _instance = live;
     return live;
   }
@@ -45,6 +54,7 @@ class LiveServer {
   final LiveEventStore _store = LiveEventStore();
   final LiveChannelLock _channelLock = LiveChannelLock();
   final LiveConnectionRegistry _connections = LiveConnectionRegistry();
+  final LivePresenceRegistry _presence;
 
   /// Server-owned command handlers available to connected clients.
   final LiveCommandRegistry commands = LiveCommandRegistry();
@@ -119,6 +129,47 @@ class LiveServer {
     LiveCommandRequest request,
   ) {
     return commands.execute(session, request);
+  }
+
+  /// Opens a local ephemeral presence stream.
+  Stream<LivePresenceFrame> joinPresence(
+    Session session,
+    LivePresenceJoin join,
+  ) async* {
+    if (!await _authorize(session, join.channel)) {
+      yield LivePresenceFrame(kind: LivePresenceFrameKind.authorizationDenied);
+      return;
+    }
+    final participantId = _participantId(session, join);
+    if (participantId == null) {
+      yield LivePresenceFrame(
+        kind: LivePresenceFrameKind.authorizationDenied,
+        message: 'Anonymous presence requires a participant id.',
+      );
+      return;
+    }
+    final subscriber = _presence.join(join, participantId);
+    try {
+      yield* subscriber.controller.stream;
+    } finally {
+      await _presence.remove(join.channel, subscriber);
+    }
+  }
+
+  /// Refreshes a participant heartbeat and metadata.
+  Future<void> heartbeatPresence(Session session, LivePresenceJoin join) async {
+    if (!await _authorize(session, join.channel)) return;
+    final participantId = _participantId(session, join);
+    if (participantId != null) _presence.heartbeat(join, participantId);
+  }
+
+  String? _participantId(Session session, LivePresenceJoin join) {
+    final user = session.authenticated;
+    if (user != null) return 'user:${user.userIdentifier}';
+    final participantId = join.participantId;
+    return participantId == null || participantId.isEmpty
+        ? null
+        : participantId;
   }
 
   /// Opens a subscription that reauthorizes and replays from its cursor.

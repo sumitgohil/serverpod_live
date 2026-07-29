@@ -1,0 +1,9 @@
+### Indicates how a presence frame changes the current roster.
+enum: LivePresenceFrameKind
+serialized: byName
+values:
+  - snapshot
+  - entered
+  - updated
+  - left
+  - authorizationDenied

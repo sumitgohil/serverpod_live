@@ -1,0 +1,7 @@
+### Requests participation in an ephemeral channel presence roster.
+class: LivePresenceJoin
+fields:
+  channel: String
+  participantId: String?
+  displayName: String
+  metadataJson: String?

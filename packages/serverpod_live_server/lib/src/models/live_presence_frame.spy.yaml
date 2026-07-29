@@ -1,0 +1,7 @@
+### A frame delivered by an ephemeral presence subscription.
+class: LivePresenceFrame
+fields:
+  kind: LivePresenceFrameKind
+  participants: List<LiveParticipant>?
+  participant: LiveParticipant?
+  message: String?
