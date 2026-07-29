@@ -1,0 +1,124 @@
+import 'dart:async';
+
+import 'package:serverpod/serverpod.dart';
+
+import '../generated/protocol.dart';
+import 'live_authorization.dart';
+import 'live_channel_lock.dart';
+import 'live_connection_registry.dart';
+import 'live_event_store.dart';
+import 'live_retention.dart';
+
+/// Configures durable local live delivery for a Serverpod application.
+class LiveServer {
+  LiveServer._({
+    required LiveAuthorization authorize,
+    required this.retention,
+  }) : _authorize = authorize;
+
+  static LiveServer? _instance;
+
+  /// Initializes the module before the host server starts.
+  static LiveServer initialize(
+    Serverpod pod, {
+    required LiveAuthorization authorize,
+    LiveRetention retention = const LiveRetention(maxEventsPerChannel: 1000),
+  }) {
+    final live = LiveServer._(authorize: authorize, retention: retention);
+    _instance = live;
+    return live;
+  }
+
+  /// Returns the configured server instance.
+  static LiveServer get instance {
+    final instance = _instance;
+    if (instance == null) {
+      throw StateError('LiveServer.initialize must be called before use.');
+    }
+    return instance;
+  }
+
+  final LiveAuthorization _authorize;
+  final LiveRetention retention;
+  final LiveEventStore _store = LiveEventStore();
+  final LiveChannelLock _channelLock = LiveChannelLock();
+  final LiveConnectionRegistry _connections = LiveConnectionRegistry();
+
+  /// Persists [eventType] and [payloadJson] with [mutate], then fan-outs it.
+  Future<LiveEvent> publish(
+    Session session, {
+    required String channel,
+    required String eventType,
+    required String payloadJson,
+    required Future<void> Function(Transaction transaction) mutate,
+  }) async {
+    final event = await _channelLock.synchronized(
+      channel,
+      () => DatabaseUtil.runInTransactionOrSavepoint(
+        session.db,
+        null,
+        (transaction) async {
+          final event = await _store.append(
+            session,
+            channel: channel,
+            eventType: eventType,
+            payloadJson: payloadJson,
+            transaction: transaction,
+            retention: retention,
+          );
+          await mutate(transaction);
+          return event;
+        },
+        settings: const TransactionSettings(
+          isolationLevel: IsolationLevel.serializable,
+        ),
+      ),
+    );
+    _connections.publish(event);
+    return event;
+  }
+
+  /// Reads the current cursor for an application snapshot.
+  Future<int> currentCursor(Session session, String channel) {
+    return _store.currentCursor(session, channel);
+  }
+
+  /// Opens a subscription that reauthorizes and replays from its cursor.
+  Stream<LiveFrame> subscribe(
+    Session session,
+    LiveSubscription subscription,
+  ) async* {
+    final subscriber = _connections.add(subscription.channel);
+    try {
+      if (!await _authorize(session, subscription.channel)) {
+        subscriber.authorizationDenied();
+        return;
+      }
+
+      final highWaterCursor = await _store.captureHighWaterCursor(
+        session,
+        subscription.channel,
+      );
+      try {
+        final replay = await _store.replay(
+          session,
+          channel: subscription.channel,
+          afterCursor: subscription.afterCursor,
+          throughCursor: highWaterCursor,
+        );
+        for (final event in replay) {
+          subscriber.addReplay(event);
+        }
+        subscriber.synchronized(highWaterCursor);
+      } on LiveResyncRequiredException {
+        subscriber.resyncRequired(
+          'The requested cursor is older than retained history.',
+        );
+      }
+
+      yield* subscriber.controller.stream;
+    } finally {
+      await _connections.remove(subscription.channel, subscriber);
+    }
+  }
+}

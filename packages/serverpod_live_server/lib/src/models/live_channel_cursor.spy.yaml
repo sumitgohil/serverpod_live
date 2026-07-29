@@ -1,0 +1,12 @@
+### Persisted cursor allocator for one durable channel.
+class: LiveChannelCursor
+table: serverpod_live_channel_cursor
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  channel: String
+  cursor: int
+
+indexes:
+  serverpod_live_channel_cursor_channel_unique:
+    fields: channel
+    unique: true

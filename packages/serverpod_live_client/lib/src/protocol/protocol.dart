@@ -11,8 +11,18 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _i1;
-import 'module_class.dart' as _i2;
-export 'module_class.dart';
+import 'live_channel_cursor.dart' as _i2;
+import 'live_durable_event.dart' as _i3;
+import 'live_event.dart' as _i4;
+import 'live_frame.dart' as _i5;
+import 'live_frame_kind.dart' as _i6;
+import 'live_subscription.dart' as _i7;
+export 'live_channel_cursor.dart';
+export 'live_durable_event.dart';
+export 'live_event.dart';
+export 'live_frame.dart';
+export 'live_frame_kind.dart';
+export 'live_subscription.dart';
 export 'client.dart';
 
 class Protocol extends _i1.SerializationManager {
@@ -51,18 +61,53 @@ class Protocol extends _i1.SerializationManager {
       }
     }
 
-    if (t == _i2.ModuleClass) {
-      return _i2.ModuleClass.fromJson(data) as T;
+    if (t == _i2.LiveChannelCursor) {
+      return _i2.LiveChannelCursor.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i2.ModuleClass?>()) {
-      return (data != null ? _i2.ModuleClass.fromJson(data) : null) as T;
+    if (t == _i3.LiveDurableEvent) {
+      return _i3.LiveDurableEvent.fromJson(data) as T;
+    }
+    if (t == _i4.LiveEvent) {
+      return _i4.LiveEvent.fromJson(data) as T;
+    }
+    if (t == _i5.LiveFrame) {
+      return _i5.LiveFrame.fromJson(data) as T;
+    }
+    if (t == _i6.LiveFrameKind) {
+      return _i6.LiveFrameKind.fromJson(data) as T;
+    }
+    if (t == _i7.LiveSubscription) {
+      return _i7.LiveSubscription.fromJson(data) as T;
+    }
+    if (t == _i1.getType<_i2.LiveChannelCursor?>()) {
+      return (data != null ? _i2.LiveChannelCursor.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i3.LiveDurableEvent?>()) {
+      return (data != null ? _i3.LiveDurableEvent.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i4.LiveEvent?>()) {
+      return (data != null ? _i4.LiveEvent.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i5.LiveFrame?>()) {
+      return (data != null ? _i5.LiveFrame.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i6.LiveFrameKind?>()) {
+      return (data != null ? _i6.LiveFrameKind.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i7.LiveSubscription?>()) {
+      return (data != null ? _i7.LiveSubscription.fromJson(data) : null) as T;
     }
     return super.deserialize<T>(data, t);
   }
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
-      _i2.ModuleClass => 'ModuleClass',
+      _i2.LiveChannelCursor => 'LiveChannelCursor',
+      _i3.LiveDurableEvent => 'LiveDurableEvent',
+      _i4.LiveEvent => 'LiveEvent',
+      _i5.LiveFrame => 'LiveFrame',
+      _i6.LiveFrameKind => 'LiveFrameKind',
+      _i7.LiveSubscription => 'LiveSubscription',
       _ => null,
     };
   }
@@ -80,8 +125,18 @@ class Protocol extends _i1.SerializationManager {
     }
 
     switch (data) {
-      case _i2.ModuleClass():
-        return 'ModuleClass';
+      case _i2.LiveChannelCursor():
+        return 'LiveChannelCursor';
+      case _i3.LiveDurableEvent():
+        return 'LiveDurableEvent';
+      case _i4.LiveEvent():
+        return 'LiveEvent';
+      case _i5.LiveFrame():
+        return 'LiveFrame';
+      case _i6.LiveFrameKind():
+        return 'LiveFrameKind';
+      case _i7.LiveSubscription():
+        return 'LiveSubscription';
     }
     return null;
   }
@@ -92,8 +147,23 @@ class Protocol extends _i1.SerializationManager {
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
-    if (dataClassName == 'ModuleClass') {
-      return deserialize<_i2.ModuleClass>(data['data']);
+    if (dataClassName == 'LiveChannelCursor') {
+      return deserialize<_i2.LiveChannelCursor>(data['data']);
+    }
+    if (dataClassName == 'LiveDurableEvent') {
+      return deserialize<_i3.LiveDurableEvent>(data['data']);
+    }
+    if (dataClassName == 'LiveEvent') {
+      return deserialize<_i4.LiveEvent>(data['data']);
+    }
+    if (dataClassName == 'LiveFrame') {
+      return deserialize<_i5.LiveFrame>(data['data']);
+    }
+    if (dataClassName == 'LiveFrameKind') {
+      return deserialize<_i6.LiveFrameKind>(data['data']);
+    }
+    if (dataClassName == 'LiveSubscription') {
+      return deserialize<_i7.LiveSubscription>(data['data']);
     }
     return super.deserializeByClassName(data);
   }

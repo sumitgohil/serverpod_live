@@ -11,39 +11,44 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _i1;
-import '../endpoints/module_endpoint.dart' as _i2;
+import '../endpoints/live_endpoint.dart' as _i2;
+import 'package:serverpod_live_server/src/generated/live_subscription.dart'
+    as _i3;
 
 class Endpoints extends _i1.EndpointDispatch {
   @override
   void initializeEndpoints(_i1.Server server) {
     var endpoints = <String, _i1.Endpoint>{
-      'module': _i2.ModuleEndpoint()
+      'live': _i2.LiveEndpoint()
         ..initialize(
           server,
-          'module',
+          'live',
           'serverpod_live',
         ),
     };
-    connectors['module'] = _i1.EndpointConnector(
-      name: 'module',
-      endpoint: endpoints['module']!,
+    connectors['live'] = _i1.EndpointConnector(
+      name: 'live',
+      endpoint: endpoints['live']!,
       methodConnectors: {
-        'hello': _i1.MethodConnector(
-          name: 'hello',
+        'subscribe': _i1.MethodStreamConnector(
+          name: 'subscribe',
           params: {
-            'name': _i1.ParameterDescription(
-              name: 'name',
-              type: _i1.getType<String>(),
+            'subscription': _i1.ParameterDescription(
+              name: 'subscription',
+              type: _i1.getType<_i3.LiveSubscription>(),
               nullable: false,
             ),
           },
+          streamParams: {},
+          returnType: _i1.MethodStreamReturnType.streamType,
           call:
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['module'] as _i2.ModuleEndpoint).hello(
+                Map<String, Stream> streamParams,
+              ) => (endpoints['live'] as _i2.LiveEndpoint).subscribe(
                 session,
-                params['name'],
+                params['subscription'],
               ),
         ),
       },

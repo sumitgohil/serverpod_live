@@ -1,0 +1,11 @@
+### A frame sent over a typed durable channel stream.
+class: LiveFrame
+fields:
+  ### Frame semantics.
+  kind: LiveFrameKind
+  ### Present only for [LiveFrameKind.event].
+  event: LiveEvent?
+  ### Cursor captured by a synchronized frame.
+  cursor: int?
+  ### Human-readable reason for terminal frames.
+  message: String?

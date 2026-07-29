@@ -1,0 +1,8 @@
+### Indicates how a live subscription should interpret a frame.
+enum: LiveFrameKind
+serialized: byName
+values:
+  - event
+  - synchronized
+  - resyncRequired
+  - authorizationDenied

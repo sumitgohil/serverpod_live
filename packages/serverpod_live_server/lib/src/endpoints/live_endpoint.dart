@@ -1,0 +1,17 @@
+import 'dart:async';
+
+import 'package:serverpod/serverpod.dart';
+
+import '../generated/protocol.dart';
+import '../services/live_server.dart';
+
+/// Opens a durable, resumable subscription for one application channel.
+class LiveEndpoint extends Endpoint {
+  /// Streams retained events followed by committed local events.
+  Stream<LiveFrame> subscribe(
+    Session session,
+    LiveSubscription subscription,
+  ) {
+    return LiveServer.instance.subscribe(session, subscription);
+  }
+}

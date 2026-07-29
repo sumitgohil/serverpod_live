@@ -12,30 +12,39 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _i1;
 import 'dart:async' as _i2;
+import 'package:serverpod_live_client/src/protocol/live_frame.dart' as _i3;
+import 'package:serverpod_live_client/src/protocol/live_subscription.dart'
+    as _i4;
 
+/// Opens a durable, resumable subscription for one application channel.
 /// {@category Endpoint}
-class EndpointModule extends _i1.EndpointRef {
-  EndpointModule(_i1.EndpointCaller caller) : super(caller);
+class EndpointLive extends _i1.EndpointRef {
+  EndpointLive(_i1.EndpointCaller caller) : super(caller);
 
   @override
-  String get name => 'serverpod_live.module';
+  String get name => 'serverpod_live.live';
 
-  _i2.Future<String> hello(String name) => caller.callServerEndpoint<String>(
-    'serverpod_live.module',
-    'hello',
-    {'name': name},
-  );
+  /// Streams retained events followed by committed local events.
+  _i2.Stream<_i3.LiveFrame> subscribe(
+    _i4.LiveSubscription subscription,
+  ) => caller
+      .callStreamingServerEndpoint<_i2.Stream<_i3.LiveFrame>, _i3.LiveFrame>(
+        'serverpod_live.live',
+        'subscribe',
+        {'subscription': subscription},
+        {},
+      );
 }
 
 class Caller extends _i1.ModuleEndpointCaller {
   Caller(_i1.ServerpodClientShared client) : super(client) {
-    module = EndpointModule(this);
+    live = EndpointLive(this);
   }
 
-  late final EndpointModule module;
+  late final EndpointLive live;
 
   @override
   Map<String, _i1.EndpointRef> get endpointRefLookup => {
-    'serverpod_live.module': module,
+    'serverpod_live.live': live,
   };
 }

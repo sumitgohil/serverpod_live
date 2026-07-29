@@ -1,0 +1,17 @@
+### Internal durable event record. Storage metadata is not sent to clients.
+class: LiveDurableEvent
+table: serverpod_live_durable_event
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  channel: String
+  cursor: int
+  eventType: String
+  payloadJson: String
+  createdAt: DateTime, default=now
+
+indexes:
+  serverpod_live_durable_event_channel_cursor_unique:
+    fields: channel, cursor
+    unique: true
+  serverpod_live_durable_event_channel_cursor:
+    fields: channel, cursor

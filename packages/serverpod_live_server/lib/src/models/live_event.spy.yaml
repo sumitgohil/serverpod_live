@@ -1,0 +1,15 @@
+### A durable event delivered to a live channel subscriber.
+class: LiveEvent
+fields:
+  ### Stable identity used for diagnostics and idempotency.
+  eventId: UuidValue
+  ### The channel in which ordering is guaranteed.
+  channel: String
+  ### Monotonically increasing cursor within [channel].
+  cursor: int
+  ### Application-defined event discriminator.
+  eventType: String
+  ### UTF-8 JSON encoded application payload.
+  payloadJson: String
+  ### Time at which the event was committed.
+  createdAt: DateTime

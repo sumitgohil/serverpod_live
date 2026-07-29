@@ -1,0 +1,7 @@
+### Requests durable events for a channel after a previously applied cursor.
+class: LiveSubscription
+fields:
+  ### The application-defined channel name.
+  channel: String
+  ### The last cursor applied by the client. Zero requests all retained events.
+  afterCursor: int
