@@ -9,6 +9,7 @@ import 'live_command_registry.dart';
 import 'live_connection_registry.dart';
 import 'live_event_store.dart';
 import 'live_retention.dart';
+import 'live_snapshot.dart';
 
 /// Configures durable local live delivery for a Serverpod application.
 class LiveServer {
@@ -85,6 +86,31 @@ class LiveServer {
   /// Reads the current cursor for an application snapshot.
   Future<int> currentCursor(Session session, String channel) {
     return _store.currentCursor(session, channel);
+  }
+
+  /// Reads an application snapshot and the cursor from which to subscribe.
+  ///
+  /// Hosts should read all collection rows in [read] using the supplied
+  /// transaction. A client resumes from the returned cursor, so events
+  /// committed after the read are replayed rather than lost.
+  Future<LiveSnapshot<T>> snapshot<T>(
+    Session session, {
+    required String channel,
+    required Future<T> Function(Transaction transaction) read,
+  }) {
+    return DatabaseUtil.runInTransactionOrSavepoint(
+      session.db,
+      null,
+      (transaction) async {
+        final value = await read(transaction);
+        final cursor = await _store.captureHighWaterCursor(
+          session,
+          channel,
+          transaction: transaction,
+        );
+        return LiveSnapshot(value: value, cursor: cursor);
+      },
+    );
   }
 
   /// Executes a registered idempotent client command.

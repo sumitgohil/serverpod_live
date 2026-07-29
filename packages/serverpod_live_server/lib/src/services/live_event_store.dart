@@ -81,20 +81,33 @@ class LiveEventStore {
   }
 
   /// Captures a cursor while holding its allocator row lock.
-  Future<int> captureHighWaterCursor(Session session, String channel) {
+  Future<int> captureHighWaterCursor(
+    Session session,
+    String channel, {
+    Transaction? transaction,
+  }) {
+    if (transaction != null) {
+      return _lockedCursor(session, channel, transaction);
+    }
     return DatabaseUtil.runInTransactionOrSavepoint(
       session.db,
       null,
-      (transaction) async {
-        final cursor = await LiveChannelCursor.db.findFirstRow(
-          session,
-          where: (table) => table.channel.equals(channel),
-          transaction: transaction,
-          lockMode: LockMode.forUpdate,
-        );
-        return cursor?.cursor ?? 0;
-      },
+      (transaction) => _lockedCursor(session, channel, transaction),
     );
+  }
+
+  Future<int> _lockedCursor(
+    Session session,
+    String channel,
+    Transaction transaction,
+  ) async {
+    final cursor = await LiveChannelCursor.db.findFirstRow(
+      session,
+      where: (table) => table.channel.equals(channel),
+      transaction: transaction,
+      lockMode: LockMode.forUpdate,
+    );
+    return cursor?.cursor ?? 0;
   }
 
   /// Returns retained events after [afterCursor], through [throughCursor].

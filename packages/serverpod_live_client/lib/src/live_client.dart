@@ -2,6 +2,7 @@ import 'package:serverpod_live_client/src/protocol/protocol.dart';
 import 'package:uuid/uuid.dart';
 
 import 'live_channel.dart';
+import 'live_collection.dart';
 import 'live_command_codec.dart';
 import 'live_command_failure.dart';
 import 'live_event_codec.dart';
@@ -32,6 +33,22 @@ class LiveClient {
       codec: codec,
       open: _open,
       retryDelay: retryDelay,
+    );
+  }
+
+  /// Creates an ordered collection maintained from a snapshot and mutations.
+  LiveCollection<T> collection<T>({
+    required String channel,
+    required LiveCollectionCodec<T> codec,
+    required Future<LiveCollectionSnapshot<T>> Function() loadSnapshot,
+    required String Function(T item) itemId,
+    int Function(T left, T right)? compare,
+  }) {
+    return LiveCollection<T>(
+      channel: this.channel(name: channel, codec: codec),
+      loadSnapshot: loadSnapshot,
+      itemId: itemId,
+      compare: compare,
     );
   }
 
