@@ -12,7 +12,7 @@ dependencies:
   serverpod: 3.4.11
   serverpod_auth_idp_server: 3.4.11
   serverpod_live_server:
-    path: ../../../serverpod_live_server
+    path: ../../../packages/serverpod_live_server
 
 dev_dependencies:
   lints: '>=3.0.0 <7.0.0'

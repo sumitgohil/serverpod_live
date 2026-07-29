@@ -32,7 +32,7 @@ dependencies:
   collaborative_board_client:
     path: ../collaborative_board_client
   serverpod_live_flutter:
-    path: ../../../../serverpod_live_flutter
+    path: ../../../packages/serverpod_live_flutter
   serverpod_flutter: 3.4.11
   serverpod_auth_idp_flutter: 3.4.11
   marionette_flutter: ^0.6.0

@@ -5,6 +5,6 @@ environment:
   sdk: '^3.8.0'
 
 workspace:
-  - serverpod_live_client
-  - serverpod_live_server
-
+  - packages/serverpod_live_client
+  - packages/serverpod_live_server
+  - packages/serverpod_live_flutter

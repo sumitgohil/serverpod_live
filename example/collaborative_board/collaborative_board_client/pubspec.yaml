@@ -10,4 +10,4 @@ dependencies:
   serverpod_auth_idp_client: 3.4.11
   serverpod_client: 3.4.11
   serverpod_live_client:
-    path: ../../../serverpod_live_client
+    path: ../../../packages/serverpod_live_client
