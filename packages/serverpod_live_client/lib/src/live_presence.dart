@@ -12,6 +12,15 @@ class LivePresence {
   }) : _open = caller.live.joinPresence,
        _heartbeat = caller.live.heartbeatPresence;
 
+  /// Creates presence from explicit transports, useful for tests and adapters.
+  LivePresence.withTransport({
+    required this.join,
+    required Stream<LivePresenceFrame> Function(LivePresenceJoin join) open,
+    required Future<void> Function(LivePresenceJoin join) heartbeat,
+    this.heartbeatInterval = const Duration(seconds: 10),
+  }) : _open = open,
+       _heartbeat = heartbeat;
+
   final LivePresenceJoin join;
   final Duration heartbeatInterval;
   final Stream<LivePresenceFrame> Function(LivePresenceJoin join) _open;
@@ -35,7 +44,10 @@ class LivePresence {
       throw StateError('A disposed LivePresence cannot be started.');
     }
     if (_subscription != null) return;
-    _subscription = _open(join).listen(_apply);
+    _subscription = _open(join).listen(
+      _apply,
+      onDone: () => _subscription = null,
+    );
     _timer = Timer.periodic(
       heartbeatInterval,
       (_) => unawaited(_heartbeat(join)),
@@ -46,8 +58,9 @@ class LivePresence {
   Future<void> pause() async {
     _timer?.cancel();
     _timer = null;
-    await _subscription?.cancel();
+    final subscription = _subscription;
     _subscription = null;
+    await subscription?.cancel();
   }
 
   /// Reopens the presence stream and resumes heartbeats.

@@ -20,13 +20,17 @@ typedef LiveCommandHandler =
 /// Result returned by a server command handler.
 class LiveCommandResult {
   /// Creates an accepted command result.
-  const LiveCommandResult.accepted({this.message, this.eventCursor})
-    : accepted = true;
+  const LiveCommandResult.accepted({
+    this.message,
+    this.eventCursor,
+    this.events = const [],
+  }) : accepted = true;
 
   /// Creates a rejected command result without executing an application mutation.
   const LiveCommandResult.rejected(this.message)
     : accepted = false,
-      eventCursor = null;
+      eventCursor = null,
+      events = const [];
 
   /// Whether the command mutation was accepted.
   final bool accepted;
@@ -36,6 +40,20 @@ class LiveCommandResult {
 
   /// Cursor of a durable event emitted by the command, when applicable.
   final int? eventCursor;
+
+  /// Durable events to fan out only after the command transaction commits.
+  final List<LiveEvent> events;
+}
+
+/// A committed command receipt together with events ready for local fan-out.
+class LiveCommandExecution {
+  const LiveCommandExecution({required this.receipt, required this.events});
+
+  /// The persisted command receipt.
+  final LiveCommandReceipt receipt;
+
+  /// Events committed with the receipt. Duplicate command IDs have no events.
+  final List<LiveEvent> events;
 }
 
 class _LiveCommandDefinition {
@@ -74,25 +92,31 @@ class LiveCommandRegistry {
     );
   }
 
-  /// Executes [request] once for the resolved actor and stores its receipt.
-  Future<LiveCommandReceipt> execute(
+  /// Executes [request] once and returns events only after its transaction commits.
+  Future<LiveCommandExecution> execute(
     Session session,
     LiveCommandRequest request,
   ) async {
     final definition = _definitions[request.commandType];
     if (definition == null) {
-      return LiveCommandReceipt(
-        commandId: request.commandId,
-        accepted: false,
-        message: 'Unknown command type.',
+      return LiveCommandExecution(
+        receipt: LiveCommandReceipt(
+          commandId: request.commandId,
+          accepted: false,
+          message: 'Unknown command type.',
+        ),
+        events: const [],
       );
     }
     final actorKey = _actorKey(session, request);
     if (actorKey == null) {
-      return LiveCommandReceipt(
-        commandId: request.commandId,
-        accepted: false,
-        message: 'Anonymous commands require a participant id.',
+      return LiveCommandExecution(
+        receipt: LiveCommandReceipt(
+          commandId: request.commandId,
+          accepted: false,
+          message: 'Anonymous commands require a participant id.',
+        ),
+        events: const [],
       );
     }
 
@@ -108,12 +132,20 @@ class LiveCommandRegistry {
           transaction: transaction,
           lockMode: LockMode.forUpdate,
         );
-        if (existing != null) return _receipt(existing);
+        if (existing != null) {
+          return LiveCommandExecution(
+            receipt: _receipt(existing),
+            events: const [],
+          );
+        }
 
         final authorized = await definition.authorize(session, request);
         final result = authorized
             ? await definition.handle(session, request, transaction)
             : const LiveCommandResult.rejected('Command access denied.');
+        if (!result.accepted && result.events.isNotEmpty) {
+          throw StateError('Rejected commands cannot publish durable events.');
+        }
         final record = await LiveCommandReceiptRecord.db.insertRow(
           session,
           LiveCommandReceiptRecord(
@@ -125,7 +157,10 @@ class LiveCommandRegistry {
           ),
           transaction: transaction,
         );
-        return _receipt(record);
+        return LiveCommandExecution(
+          receipt: _receipt(record),
+          events: List.unmodifiable(result.events),
+        );
       },
       settings: const TransactionSettings(
         isolationLevel: IsolationLevel.serializable,

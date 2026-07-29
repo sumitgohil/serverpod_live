@@ -46,6 +46,15 @@ class LiveSubscriber {
     controller.add(LiveFrame(kind: LiveFrameKind.event, event: event));
   }
 
+  /// Drops queued live frames that are covered by durable replay.
+  void discardPendingThrough(int cursor) {
+    _pending.removeWhere(
+      (frame) =>
+          frame.kind == LiveFrameKind.event &&
+          (frame.event?.cursor ?? 0) <= cursor,
+    );
+  }
+
   void synchronized(int cursor) {
     controller.add(
       LiveFrame(kind: LiveFrameKind.synchronized, cursor: cursor),

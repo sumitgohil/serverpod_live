@@ -269,7 +269,12 @@ class _BoardView {
           );
         },
         itemId: (card) => card.id.toString(),
-        compare: (left, right) => left.position.compareTo(right.position),
+        compare: (left, right) {
+          final byPosition = left.position.compareTo(right.position);
+          return byPosition != 0
+              ? byPosition
+              : left.id.toString().compareTo(right.id.toString());
+        },
       );
 
   final Client client;
@@ -299,7 +304,6 @@ class _BoardView {
   Future<void> addCard(String title) => _command(_addCodec, {'title': title});
   Future<void> moveCard(BoardCard card) => _command(_moveCodec, {
     'id': card.id.toString(),
-    'position': card.position + 1,
   });
   Future<void> deleteCard(BoardCard card) =>
       _command(_deleteCodec, {'id': card.id.toString()});

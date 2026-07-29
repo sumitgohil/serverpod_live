@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_live_server/serverpod_live_server.dart'
@@ -60,10 +61,14 @@ class BoardService {
     LiveCommandRequest request,
     Transaction transaction,
   ) async {
-    final title =
-        (jsonDecode(request.payloadJson) as Map<String, dynamic>)['title']
-            as String;
-    final count = await BoardCard.db.count(
+    final payload = _payload(request);
+    final title = _title(payload);
+    if (title == null) {
+      return const LiveCommandResult.rejected(
+        'A card title between 1 and 120 characters is required.',
+      );
+    }
+    final cards = await BoardCard.db.find(
       session,
       where: (table) => table.board.equals(demoChannel),
       transaction: transaction,
@@ -72,7 +77,7 @@ class BoardService {
       id: UuidValue.fromString(Uuid().v7()),
       board: demoChannel,
       title: title,
-      position: count,
+      position: _nextPosition(cards),
     );
     final event = await LiveServer.instance.publish(
       session,
@@ -86,7 +91,10 @@ class BoardService {
       ),
       transaction: transaction,
     );
-    return LiveCommandResult.accepted(eventCursor: event.cursor);
+    return LiveCommandResult.accepted(
+      eventCursor: event.cursor,
+      events: [event],
+    );
   }
 
   Future<LiveCommandResult> _moveCard(
@@ -94,8 +102,10 @@ class BoardService {
     LiveCommandRequest request,
     Transaction transaction,
   ) async {
-    final json = jsonDecode(request.payloadJson) as Map<String, dynamic>;
-    final id = UuidValue.fromString(json['id'] as String);
+    final id = _cardId(_payload(request));
+    if (id == null) {
+      return const LiveCommandResult.rejected('A valid card id is required.');
+    }
     final card = await BoardCard.db.findById(
       session,
       id,
@@ -104,20 +114,29 @@ class BoardService {
     if (card == null) {
       return const LiveCommandResult.rejected('Card not found.');
     }
-    final position = json['position'] as int;
+    final cards = await BoardCard.db.find(
+      session,
+      where: (table) => table.board.equals(demoChannel),
+      transaction: transaction,
+    );
+    final position = _nextPosition(cards);
+    final moved = card.copyWith(position: position);
     final event = await LiveServer.instance.publish(
       session,
       channel: cardsChannel,
       eventType: cardsEventType,
-      payloadJson: _mutationJson('update', card.copyWith(position: position)),
+      payloadJson: _mutationJson('update', moved),
       mutate: (publishTransaction) => BoardCard.db.updateRow(
         session,
-        card.copyWith(position: position),
+        moved,
         transaction: publishTransaction,
       ),
       transaction: transaction,
     );
-    return LiveCommandResult.accepted(eventCursor: event.cursor);
+    return LiveCommandResult.accepted(
+      eventCursor: event.cursor,
+      events: [event],
+    );
   }
 
   Future<LiveCommandResult> _deleteCard(
@@ -125,9 +144,10 @@ class BoardService {
     LiveCommandRequest request,
     Transaction transaction,
   ) async {
-    final id = UuidValue.fromString(
-      (jsonDecode(request.payloadJson) as Map<String, dynamic>)['id'] as String,
-    );
+    final id = _cardId(_payload(request));
+    if (id == null) {
+      return const LiveCommandResult.rejected('A valid card id is required.');
+    }
     final card = await BoardCard.db.findById(
       session,
       id,
@@ -148,8 +168,40 @@ class BoardService {
       ),
       transaction: transaction,
     );
-    return LiveCommandResult.accepted(eventCursor: event.cursor);
+    return LiveCommandResult.accepted(
+      eventCursor: event.cursor,
+      events: [event],
+    );
   }
+
+  Map<String, dynamic>? _payload(LiveCommandRequest request) {
+    try {
+      final value = jsonDecode(request.payloadJson);
+      return value is Map<String, dynamic> ? value : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  String? _title(Map<String, dynamic>? payload) {
+    final value = payload?['title'];
+    if (value is! String) return null;
+    final title = value.trim();
+    return title.isEmpty || title.length > 120 ? null : title;
+  }
+
+  UuidValue? _cardId(Map<String, dynamic>? payload) {
+    final value = payload?['id'];
+    if (value is! String) return null;
+    try {
+      return UuidValue.fromString(value);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  int _nextPosition(List<BoardCard> cards) =>
+      cards.fold(-1, (position, card) => max(position, card.position)) + 1;
 
   String _mutationJson(String kind, BoardCard card) => jsonEncode({
     'kind': kind,

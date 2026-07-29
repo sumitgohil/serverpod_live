@@ -51,6 +51,47 @@ void main() {
     await collection.dispose();
     await frames.close();
   });
+
+  test(
+    'reloads its snapshot when retained history requires a resync',
+    () async {
+      final frames = StreamController<LiveFrame>.broadcast();
+      final requests = <LiveSubscription>[];
+      var snapshotLoads = 0;
+      final collection =
+          LiveClient.withOpener((subscription) {
+            requests.add(subscription);
+            return frames.stream;
+          }).collection<_Item>(
+            channel: 'board:demo:cards',
+            codec: LiveCollectionCodec(
+              eventType: 'board.cards',
+              encode: (_) => '',
+              decode: _decode,
+            ),
+            loadSnapshot: () async {
+              snapshotLoads++;
+              return LiveCollectionSnapshot(
+                items: [_Item('snapshot-$snapshotLoads', snapshotLoads)],
+                cursor: snapshotLoads == 1 ? 0 : 8,
+              );
+            },
+            itemId: (item) => item.id,
+          );
+
+      await collection.start();
+      frames.add(LiveFrame(kind: LiveFrameKind.resyncRequired));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(snapshotLoads, 2);
+      expect(requests.last.afterCursor, 8);
+      expect(collection.items, [const _Item('snapshot-2', 2)]);
+
+      await collection.dispose();
+      await frames.close();
+    },
+  );
 }
 
 LiveFrame _frame(LiveCollectionMutation<_Item> mutation, int cursor) =>

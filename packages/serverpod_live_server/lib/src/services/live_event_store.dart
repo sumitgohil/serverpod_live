@@ -85,28 +85,53 @@ class LiveEventStore {
     Session session,
     String channel, {
     Transaction? transaction,
+    bool ensureExists = false,
   }) {
     if (transaction != null) {
-      return _lockedCursor(session, channel, transaction);
+      return _lockedCursor(
+        session,
+        channel,
+        transaction,
+        ensureExists: ensureExists,
+      );
     }
     return DatabaseUtil.runInTransactionOrSavepoint(
       session.db,
       null,
-      (transaction) => _lockedCursor(session, channel, transaction),
+      (transaction) => _lockedCursor(
+        session,
+        channel,
+        transaction,
+        ensureExists: ensureExists,
+      ),
     );
   }
 
   Future<int> _lockedCursor(
     Session session,
     String channel,
-    Transaction transaction,
-  ) async {
-    final cursor = await LiveChannelCursor.db.findFirstRow(
+    Transaction transaction, {
+    required bool ensureExists,
+  }) async {
+    var cursor = await LiveChannelCursor.db.findFirstRow(
       session,
       where: (table) => table.channel.equals(channel),
       transaction: transaction,
       lockMode: LockMode.forUpdate,
     );
+    if (cursor == null && ensureExists) {
+      cursor = await LiveChannelCursor.db.insertRow(
+        session,
+        LiveChannelCursor(channel: channel, cursor: 0),
+        transaction: transaction,
+      );
+      await LiveChannelCursor.db.lockRows(
+        session,
+        where: (table) => table.id.equals(cursor!.id),
+        lockMode: LockMode.forUpdate,
+        transaction: transaction,
+      );
+    }
     return cursor?.cursor ?? 0;
   }
 

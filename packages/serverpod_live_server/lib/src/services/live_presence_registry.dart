@@ -124,9 +124,19 @@ class LivePresenceRegistry {
               participant: entry.participant,
             ),
           );
+          for (final subscriber in List<LivePresenceSubscriber>.from(
+            entry.subscribers,
+          )) {
+            _subscribers[channel]?.remove(subscriber);
+            unawaited(subscriber.controller.close());
+          }
+          entry.subscribers.clear();
         }
       }
       if (entries.isEmpty) _entries.remove(channel);
+      if (_subscribers[channel]?.isEmpty ?? false) {
+        _subscribers.remove(channel);
+      }
     }
   }
 }
