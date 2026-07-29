@@ -1,0 +1,5 @@
+### A consistent task-list snapshot paired with its durable collection cursor.
+class: TeamTodoSnapshot
+fields:
+  todos: List<TeamTodo>
+  cursor: int

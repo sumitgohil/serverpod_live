@@ -1,0 +1,38 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "shared_team_todos_flutter",
+            "cwd": "${workspaceFolder}/shared_team_todos_flutter",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart"
+        },
+        {
+            "name": "shared_team_todos_server",
+            "cwd": "${workspaceFolder}/shared_team_todos_server",
+            "request": "launch",
+            "type": "dart",
+            "preLaunchTask": "docker_compose_up",
+            "program": "bin/main.dart",
+            "env": {
+                "SERVERPOD_PASSWORD_database": "fXGbMCuwzSYgPDBVOQmoXo_NP7CISuNo"
+            },
+            "args": [
+                "--apply-migrations"
+            ]
+        }
+    ],
+    "compounds": [
+        {
+            "name": "shared_team_todos (full stack)",
+            "configurations": [
+                "shared_team_todos_server",
+                "shared_team_todos_flutter"
+            ],
+            "presentation": {
+                "order": 1
+            }
+        }
+    ]
+}

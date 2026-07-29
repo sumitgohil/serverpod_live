@@ -1,0 +1,15 @@
+### A persisted task in the shared-team-todos demonstration.
+class: TeamTodo
+table: team_todo
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  team: String
+  title: String
+  assignee: String
+  priority: int
+  completed: bool, default=false
+  position: int
+
+indexes:
+  team_todo_team_position:
+    fields: team, position

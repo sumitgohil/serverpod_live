@@ -1,0 +1,11 @@
+name: _
+publish_to: none
+
+environment:
+  sdk: '^3.8.0'
+
+workspace:
+  - shared_team_todos_client
+  - shared_team_todos_server
+  - shared_team_todos_flutter
+
