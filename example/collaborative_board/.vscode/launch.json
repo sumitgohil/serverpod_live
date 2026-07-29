@@ -1,0 +1,38 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "collaborative_board_flutter",
+            "cwd": "${workspaceFolder}/collaborative_board_flutter",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart"
+        },
+        {
+            "name": "collaborative_board_server",
+            "cwd": "${workspaceFolder}/collaborative_board_server",
+            "request": "launch",
+            "type": "dart",
+            "preLaunchTask": "docker_compose_up",
+            "program": "bin/main.dart",
+            "env": {
+                "SERVERPOD_PASSWORD_database": "CFHFXNDjWPB1pP_aLComO3d-EKemQhV0"
+            },
+            "args": [
+                "--apply-migrations"
+            ]
+        }
+    ],
+    "compounds": [
+        {
+            "name": "collaborative_board (full stack)",
+            "configurations": [
+                "collaborative_board_server",
+                "collaborative_board_flutter"
+            ],
+            "presentation": {
+                "order": 1
+            }
+        }
+    ]
+}

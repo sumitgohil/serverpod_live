@@ -1,0 +1,5 @@
+type: module
+nickname: serverpod_live
+
+client_package_path: ../serverpod_live_client
+server_test_tools_path: test/integration/test_tools

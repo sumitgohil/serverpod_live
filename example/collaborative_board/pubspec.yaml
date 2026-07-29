@@ -1,0 +1,11 @@
+name: _
+publish_to: none
+
+environment:
+  sdk: '^3.8.0'
+
+workspace:
+  - collaborative_board_client
+  - collaborative_board_server
+  - collaborative_board_flutter
+

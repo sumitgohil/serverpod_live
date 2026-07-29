@@ -1,0 +1,7 @@
+type: server
+
+client_package_path: ../collaborative_board_client
+modules:
+  serverpod_live:
+    nickname: live
+server_test_tools_path: test/integration/test_tools
