@@ -7,6 +7,8 @@
   host-provided failure callback.
 - Coalesced repeated remote presence updates per participant before local
   rebroadcast.
+- Added explicit enqueue-versus-confirmed Redis fan-out APIs, a per-topic queue
+  bound, and an end-to-end delivery deadline.
 
 ## 0.1.0
 

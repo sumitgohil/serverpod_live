@@ -66,10 +66,13 @@ redis:
 ```
 
 Use `LiveDeliveryMode.redis` only when Redis is enabled. Redis fan-out is best
-effort and asynchronous: it runs after the durable commit and never delays a
-successful `publish` or command acknowledgement. Each topic has a bounded
-publication timeout and retries; set `onFanoutError` to record a final delivery
-failure. An unavailable or missed Redis message is repaired by durable replay.
+effort and asynchronous: `publish` and commands use `enqueueFanOut` after the
+durable commit and never wait for Redis. `fanOut` is available when trusted
+server code deliberately needs to await broker delivery. Each topic has a
+bounded queue, a total delivery deadline (including retries and queue wait),
+and a per-attempt publication timeout. Set `onFanoutError` to record a final
+delivery failure. An unavailable or missed Redis message is repaired by durable
+replay.
 Channel cursors remain globally ordered through PostgreSQL transactions, with
 bounded retries for transient cross-instance contention. Presence is soft
 state: remote rosters converge through join/heartbeat updates and expire when
@@ -88,6 +91,11 @@ final live = LiveServer.initialize(
   },
 );
 ```
+
+When manually publishing from an application-owned transaction, use
+`live.enqueueFanOut(event, session: session)` after commit for the normal
+non-blocking path. Use `await live.fanOut(event, session: session)` only when
+the host explicitly needs the broker-delivery result.
 
 ## Continuous verification
 

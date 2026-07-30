@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
 
@@ -29,8 +30,10 @@ class LiveServer {
   }) : _authorize = authorize,
        _presence = LivePresenceRegistry(presence),
        _redisFanout = redisFanout,
-       _messagePublisher = messagePublisher,
-       _onFanoutError = onFanoutError ?? _reportUnhandledFanoutError;
+       _messagePublisher = messagePublisher {
+    _validateRedisFanoutConfig(redisFanout);
+    _onFanoutError = onFanoutError ?? _reportDefaultFanoutError;
+  }
 
   static LiveServer? _instance;
 
@@ -104,8 +107,10 @@ class LiveServer {
   final LivePresenceRegistry _presence;
   final LiveRedisFanoutConfig _redisFanout;
   final LiveMessagePublisher? _messagePublisher;
-  final LiveFanoutErrorHandler _onFanoutError;
+  late final LiveFanoutErrorHandler _onFanoutError;
   final Map<String, Future<void>> _fanoutTails = {};
+  final Map<String, int> _pendingFanoutCounts = {};
+  final Set<String> _reportedFanoutFailures = {};
 
   /// Server-owned command handlers available to connected clients.
   final LiveCommandRegistry commands = LiveCommandRegistry();
@@ -134,7 +139,7 @@ class LiveServer {
       ),
     );
     if (transaction == null) {
-      await fanOut(event, session: session);
+      enqueueFanOut(event, session: session);
     }
     return event;
   }
@@ -211,19 +216,33 @@ class LiveServer {
         error.code == PgErrorCode.uniqueViolation;
   }
 
-  /// Delivers an already committed durable [event] to connected subscribers.
+  /// Queues an already committed durable [event] without waiting for Redis.
   ///
-  /// Redis delivery is queued after commit and does not delay the caller.
+  /// This is the intended post-commit API for endpoint and command code.
+  /// Failures are reported through [LiveFanoutErrorHandler].
+  void enqueueFanOut(LiveEvent event, {Session? session}) {
+    try {
+      _scheduleFanOut(event, session: session);
+    } on Object catch (error, stackTrace) {
+      _onFanoutError(error, stackTrace);
+    }
+  }
+
+  /// Delivers an already committed durable [event] and completes on delivery.
   ///
   /// The durable record remains the recovery source if Redis is unavailable or
   /// a subscriber misses a message. Redis work is serialized per channel,
-  /// retried according to [LiveRedisFanoutConfig], and failures are sent to the
-  /// configured [LiveFanoutErrorHandler]. A [session] is only required when no
-  /// process-wide [LiveMessagePublisher] was supplied during initialization.
-  Future<void> fanOut(LiveEvent event, {Session? session}) async {
+  /// retried according to [LiveRedisFanoutConfig], and bounded by its total
+  /// delivery timeout. Await this method only when the host explicitly needs a
+  /// broker-delivery result. Use [enqueueFanOut] for regular post-commit work.
+  Future<void> fanOut(LiveEvent event, {Session? session}) {
+    return _scheduleFanOut(event, session: session);
+  }
+
+  Future<void> _scheduleFanOut(LiveEvent event, {Session? session}) {
     if (deliveryMode == LiveDeliveryMode.local) {
       _connections.publish(event);
-      return;
+      return Future<void>.value();
     }
     final publisher =
         _messagePublisher ??
@@ -233,7 +252,7 @@ class LiveServer {
     if (publisher == null) {
       throw StateError('Redis fan-out requires the publishing Session.');
     }
-    _queueRedisMessage(_eventTopic(event.channel), event, publisher);
+    return _queueRedisMessage(_eventTopic(event.channel), event, publisher);
   }
 
   /// Reads the current cursor for an application snapshot.
@@ -279,7 +298,7 @@ class LiveServer {
   ) async {
     final execution = await commands.execute(session, request);
     for (final event in execution.events) {
-      await fanOut(event, session: session);
+      enqueueFanOut(event, session: session);
     }
     return execution.receipt;
   }
@@ -446,62 +465,135 @@ class LiveServer {
     _queueRedisMessage(topic, frame, publisher);
   }
 
-  void _queueRedisMessage(
+  Future<void> _queueRedisMessage(
     String topic,
     SerializableModel message,
     LiveMessagePublisher publisher,
   ) {
+    final pending = _pendingFanoutCounts[topic] ?? 0;
+    if (pending >= _redisFanout.maxPendingMessagesPerTopic) {
+      return _reportFailedDelivery(
+        LiveRedisFanoutQueueOverflowException(
+          topic,
+          _redisFanout.maxPendingMessagesPerTopic,
+        ),
+        StackTrace.current,
+      );
+    }
+    _pendingFanoutCounts[topic] = pending + 1;
+    final deadline = DateTime.now().toUtc().add(
+      _redisFanout.totalDeliveryTimeout,
+    );
     final previous = _fanoutTails[topic];
     final queued =
         (previous == null
                 ? Future<void>.value()
                 : previous.catchError((Object _, StackTrace _) {}))
-            .then((_) => _postRedisMessage(topic, message, publisher));
+            .then(
+              (_) => _postRedisMessage(topic, message, publisher, deadline),
+            );
     late final Future<void> tracked;
     tracked = queued.whenComplete(() {
       if (identical(_fanoutTails[topic], tracked)) {
         _fanoutTails.remove(topic);
       }
+      final remaining = (_pendingFanoutCounts[topic] ?? 1) - 1;
+      if (remaining == 0) {
+        _pendingFanoutCounts.remove(topic);
+      } else {
+        _pendingFanoutCounts[topic] = remaining;
+      }
     });
     _fanoutTails[topic] = tracked;
-    unawaited(
-      tracked.catchError((Object error, StackTrace stackTrace) {
-        _onFanoutError(error, stackTrace);
-      }),
-    );
+    _observeFailedDelivery(tracked);
+    return tracked;
   }
 
   Future<void> _postRedisMessage(
     String topic,
     SerializableModel message,
     LiveMessagePublisher publisher,
+    DateTime deadline,
   ) async {
-    Object? lastError;
-    StackTrace? lastStackTrace;
     for (var attempt = 0; attempt < _redisFanout.maxAttempts; attempt++) {
+      final remaining = deadline.difference(DateTime.now().toUtc());
+      if (remaining.inMicroseconds <= 0) {
+        throw LiveRedisFanoutDeadlineExceededException(
+          topic,
+          _redisFanout.totalDeliveryTimeout,
+        );
+      }
       try {
         final posted = await publisher
             .post(topic, message)
-            .timeout(_redisFanout.deliveryTimeout);
+            .timeout(_shorterDuration(_redisFanout.deliveryTimeout, remaining));
         if (posted) return;
-        lastError = LiveRedisFanoutException(topic);
-        lastStackTrace = StackTrace.current;
       } on Object catch (error, stackTrace) {
-        lastError = error;
-        lastStackTrace = stackTrace;
+        if (attempt + 1 == _redisFanout.maxAttempts) {
+          Error.throwWithStackTrace(error, stackTrace);
+        }
       }
       if (attempt + 1 < _redisFanout.maxAttempts) {
-        await Future<void>.delayed(_redisFanout.retryDelay(attempt));
+        final retryDelay = _redisFanout.retryDelay(attempt);
+        final remainingAfterAttempt = deadline.difference(
+          DateTime.now().toUtc(),
+        );
+        if (remainingAfterAttempt.inMicroseconds <= retryDelay.inMicroseconds) {
+          throw LiveRedisFanoutDeadlineExceededException(
+            topic,
+            _redisFanout.totalDeliveryTimeout,
+          );
+        }
+        await Future<void>.delayed(retryDelay);
       }
     }
-    Error.throwWithStackTrace(lastError!, lastStackTrace!);
+    throw LiveRedisFanoutException(topic);
   }
 
-  static void _reportUnhandledFanoutError(
+  Future<void> _reportFailedDelivery(Object error, StackTrace stackTrace) {
+    final failure = Future<void>.error(error, stackTrace);
+    _observeFailedDelivery(failure);
+    return failure;
+  }
+
+  void _observeFailedDelivery(Future<void> delivery) {
+    unawaited(
+      delivery.catchError((Object error, StackTrace stackTrace) {
+        _onFanoutError(error, stackTrace);
+      }),
+    );
+  }
+
+  void _reportDefaultFanoutError(
     Object error,
     StackTrace stackTrace,
   ) {
-    Zone.current.handleUncaughtError(error, stackTrace);
+    if (!_redisFanout.reportUnhandledFailures) return;
+    final key = error is LiveRedisFanoutException
+        ? error.topic
+        : error.runtimeType.toString();
+    if (!_reportedFanoutFailures.add(key)) return;
+    stderr.writeln(
+      '[serverpod_live] Redis fan-out failed for $key. '
+      'Provide onFanoutError for structured reporting. Error: $error',
+    );
+  }
+
+  static Duration _shorterDuration(Duration first, Duration second) {
+    return first.inMicroseconds <= second.inMicroseconds ? first : second;
+  }
+
+  static void _validateRedisFanoutConfig(LiveRedisFanoutConfig config) {
+    if (config.deliveryTimeout.inMicroseconds <= 0 ||
+        config.totalDeliveryTimeout.inMicroseconds <= 0 ||
+        config.initialRetryDelay.inMicroseconds < 0 ||
+        config.maxPendingMessagesPerTopic <= 0) {
+      throw ArgumentError.value(
+        config,
+        'redisFanout',
+        'Timeouts must be positive, retry delay non-negative, and queue size positive.',
+      );
+    }
   }
 
   static String _eventTopic(String channel) => 'serverpod_live.events:$channel';
@@ -517,4 +609,26 @@ class LiveRedisFanoutException implements Exception {
 
   /// The Serverpod MessageCentral topic that could not be published.
   final String topic;
+}
+
+/// Indicates that a Redis delivery exceeded its end-to-end deadline.
+class LiveRedisFanoutDeadlineExceededException
+    extends LiveRedisFanoutException {
+  /// Creates an exception for [topic] after [timeout] elapsed.
+  const LiveRedisFanoutDeadlineExceededException(super.topic, this.timeout);
+
+  /// The total delivery timeout that elapsed.
+  final Duration timeout;
+}
+
+/// Indicates that accepting another Redis message would exceed a topic bound.
+class LiveRedisFanoutQueueOverflowException extends LiveRedisFanoutException {
+  /// Creates an exception for [topic] and its configured [maxPendingMessages].
+  const LiveRedisFanoutQueueOverflowException(
+    super.topic,
+    this.maxPendingMessages,
+  );
+
+  /// Maximum accepted-but-undelivered messages permitted for this topic.
+  final int maxPendingMessages;
 }

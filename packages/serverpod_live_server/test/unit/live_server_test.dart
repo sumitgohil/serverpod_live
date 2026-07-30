@@ -62,18 +62,18 @@ void main() {
       await expectLater(server.fanOut(makeEvent(cursor: 1)), completes);
     });
 
-    test('Redis fanOut requires the committing session', () async {
+    test('Redis fanOut requires the committing session', () {
       final server = LiveServer.createForTesting(
         authorize: constantAuthorizer(true),
         deliveryMode: LiveDeliveryMode.redis,
       );
-      await expectLater(
-        server.fanOut(makeEvent(cursor: 1)),
+      expect(
+        () => server.fanOut(makeEvent(cursor: 1)),
         throwsA(isA<StateError>()),
       );
     });
 
-    test('Redis fanOut reports a broker rejection after returning', () async {
+    test('Redis fanOut completes with a broker rejection', () async {
       final failure = Completer<Object>();
       final server = LiveServer.createForTesting(
         authorize: constantAuthorizer(true),
@@ -83,7 +83,10 @@ void main() {
         onFanoutError: (error, _) => failure.complete(error),
       );
 
-      await server.fanOut(makeEvent(cursor: 1));
+      await expectLater(
+        server.fanOut(makeEvent(cursor: 1)),
+        throwsA(isA<LiveRedisFanoutException>()),
+      );
 
       expect(
         await failure.future.timeout(const Duration(seconds: 1)),
@@ -91,7 +94,32 @@ void main() {
       );
     });
 
-    test('Redis fanOut does not wait for a slow broker', () async {
+    test(
+      'Redis fanOut waits for a slow broker when delivery is requested',
+      () async {
+        final publisher = _BlockingPublisher();
+        final server = LiveServer.createForTesting(
+          authorize: constantAuthorizer(true),
+          deliveryMode: LiveDeliveryMode.redis,
+          redisFanout: const LiveRedisFanoutConfig(
+            maxAttempts: 1,
+            deliveryTimeout: Duration(seconds: 5),
+          ),
+          messagePublisher: publisher,
+        );
+
+        final delivery = server.fanOut(makeEvent(cursor: 1));
+        await publisher.started.future.timeout(const Duration(seconds: 1));
+        expect(publisher.completed, isFalse);
+
+        publisher.release.complete();
+        await delivery;
+        await publisher.finished.future.timeout(const Duration(seconds: 1));
+        expect(publisher.completed, isTrue);
+      },
+    );
+
+    test('enqueueFanOut does not wait for a slow broker', () async {
       final publisher = _BlockingPublisher();
       final server = LiveServer.createForTesting(
         authorize: constantAuthorizer(true),
@@ -103,13 +131,12 @@ void main() {
         messagePublisher: publisher,
       );
 
-      await server.fanOut(makeEvent(cursor: 1));
+      server.enqueueFanOut(makeEvent(cursor: 1));
       await publisher.started.future.timeout(const Duration(seconds: 1));
       expect(publisher.completed, isFalse);
 
       publisher.release.complete();
       await publisher.finished.future.timeout(const Duration(seconds: 1));
-      expect(publisher.completed, isTrue);
     });
 
     test('Redis fanOut retries a transient broker failure', () async {
@@ -125,9 +152,73 @@ void main() {
         onFanoutError: (_, _) => fail('The retry should have succeeded.'),
       );
 
-      await server.fanOut(makeEvent(cursor: 1));
+      final delivery = server.fanOut(makeEvent(cursor: 1));
       await publisher.succeeded.future.timeout(const Duration(seconds: 1));
+      await delivery;
       expect(publisher.calls, 2);
+    });
+
+    test('Redis fanOut enforces its total delivery timeout', () async {
+      final publisher = _BlockingPublisher();
+      final server = LiveServer.createForTesting(
+        authorize: constantAuthorizer(true),
+        deliveryMode: LiveDeliveryMode.redis,
+        redisFanout: const LiveRedisFanoutConfig(
+          maxAttempts: 3,
+          deliveryTimeout: Duration(seconds: 1),
+          totalDeliveryTimeout: Duration(milliseconds: 30),
+        ),
+        messagePublisher: publisher,
+        onFanoutError: (_, _) {},
+      );
+      final delivery = server.fanOut(makeEvent(cursor: 1));
+      try {
+        await expectLater(
+          delivery,
+          throwsA(isA<LiveRedisFanoutDeadlineExceededException>()),
+        );
+      } finally {
+        publisher.release.complete();
+        await publisher.finished.future.timeout(const Duration(seconds: 1));
+      }
+    });
+
+    test('Redis fanOut rejects a topic queue overflow', () async {
+      final publisher = _BlockingPublisher();
+      final server = LiveServer.createForTesting(
+        authorize: constantAuthorizer(true),
+        deliveryMode: LiveDeliveryMode.redis,
+        redisFanout: const LiveRedisFanoutConfig(
+          maxAttempts: 1,
+          deliveryTimeout: Duration(seconds: 5),
+          maxPendingMessagesPerTopic: 1,
+        ),
+        messagePublisher: publisher,
+        onFanoutError: (_, _) {},
+      );
+      final first = server.fanOut(makeEvent(cursor: 1));
+      await publisher.started.future.timeout(const Duration(seconds: 1));
+      try {
+        await expectLater(
+          server.fanOut(makeEvent(cursor: 2)),
+          throwsA(isA<LiveRedisFanoutQueueOverflowException>()),
+        );
+      } finally {
+        publisher.release.complete();
+        await first;
+      }
+    });
+
+    test('rejects an invalid Redis fan-out queue configuration', () {
+      expect(
+        () => LiveServer.createForTesting(
+          authorize: constantAuthorizer(true),
+          redisFanout: const LiveRedisFanoutConfig(
+            maxPendingMessagesPerTopic: 0,
+          ),
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('fanOut delivers to subscribers via LiveConnectionRegistry', () {
