@@ -139,6 +139,26 @@ void main() {
       await publisher.finished.future.timeout(const Duration(seconds: 1));
     });
 
+    test(
+      'enqueueFanOut failure is non-fatal when default reporting is off',
+      () async {
+        final publisher = _FalsePublisher();
+        final server = LiveServer.createForTesting(
+          authorize: constantAuthorizer(true),
+          deliveryMode: LiveDeliveryMode.redis,
+          redisFanout: const LiveRedisFanoutConfig(
+            maxAttempts: 1,
+            reportUnhandledFailures: false,
+          ),
+          messagePublisher: publisher,
+        );
+
+        server.enqueueFanOut(makeEvent(cursor: 1));
+        await publisher.called.future.timeout(const Duration(seconds: 1));
+        await Future<void>.delayed(Duration.zero);
+      },
+    );
+
     test('Redis fanOut retries a transient broker failure', () async {
       final publisher = _FlakyPublisher();
       final server = LiveServer.createForTesting(
@@ -255,8 +275,13 @@ void main() {
 }
 
 class _FalsePublisher implements LiveMessagePublisher {
+  final called = Completer<void>();
+
   @override
-  Future<bool> post(String topic, SerializableModel message) async => false;
+  Future<bool> post(String topic, SerializableModel message) async {
+    called.complete();
+    return false;
+  }
 }
 
 class _BlockingPublisher implements LiveMessagePublisher {

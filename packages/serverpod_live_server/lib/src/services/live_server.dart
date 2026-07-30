@@ -584,7 +584,8 @@ class LiveServer {
   }
 
   static void _validateRedisFanoutConfig(LiveRedisFanoutConfig config) {
-    if (config.deliveryTimeout.inMicroseconds <= 0 ||
+    if (config.maxAttempts <= 0 ||
+        config.deliveryTimeout.inMicroseconds <= 0 ||
         config.totalDeliveryTimeout.inMicroseconds <= 0 ||
         config.initialRetryDelay.inMicroseconds < 0 ||
         config.maxPendingMessagesPerTopic <= 0) {

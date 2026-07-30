@@ -92,6 +92,11 @@ final live = LiveServer.initialize(
 );
 ```
 
+Without `onFanoutError`, Serverpod Live writes the first final failure for each
+topic to stderr and continues serving durable traffic. Set
+`LiveRedisFanoutConfig(reportUnhandledFailures: false)` only when another
+operational signal is already in place.
+
 When manually publishing from an application-owned transaction, use
 `live.enqueueFanOut(event, session: session)` after commit for the normal
 non-blocking path. Use `await live.fanOut(event, session: session)` only when

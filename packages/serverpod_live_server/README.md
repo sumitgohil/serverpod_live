@@ -26,3 +26,7 @@ deadline, with retries and an optional `onFanoutError` callback for final
 failures. Remote presence updates are coalesced per participant (50 ms by
 default), while joins and leaves remain immediate. See the workspace
 [README](../../README.md) for deployment details and complete examples.
+
+Without a callback, the first final failure for each topic is written to stderr
+without throwing into the host's zone. `reportUnhandledFailures: false` is an
+explicit opt-out for hosts with their own reporting path.
