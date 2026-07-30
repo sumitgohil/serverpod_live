@@ -79,7 +79,10 @@ state: remote rosters converge through join/heartbeat updates and expire when
 heartbeats stop. Repeated remote updates for one participant are coalesced to
 their latest state over a configurable 50 ms window; joins and leaves remain
 immediate. This keeps high-frequency metadata or heartbeat traffic from
-rebroadcasting every intermediate update to local subscribers.
+rebroadcasting every intermediate update to local subscribers. A heartbeat
+refreshes the local expiry immediately, then queues its remote presence update;
+presence never provides delivery confirmation and is repaired by the next
+heartbeat or expiry.
 
 ```dart
 final live = LiveServer.initialize(

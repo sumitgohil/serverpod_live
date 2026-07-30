@@ -24,8 +24,11 @@ after commit through `enqueueFanOut`; use `await fanOut` only when a host needs
 broker-delivery confirmation. Each topic has a bounded queue and total delivery
 deadline, with retries and an optional `onFanoutError` callback for final
 failures. Remote presence updates are coalesced per participant (50 ms by
-default), while joins and leaves remain immediate. See the workspace
-[README](../../README.md) for deployment details and complete examples.
+default), while joins and leaves remain immediate. A heartbeat always refreshes
+local expiry before its remote update is queued; presence has no delivery
+confirmation and converges through later heartbeats or expiry. See the
+workspace [README](../../README.md) for deployment details and complete
+examples.
 
 Without a callback, the first final failure for each topic is written to stderr
 without throwing into the host's zone. `reportUnhandledFailures: false` is an
