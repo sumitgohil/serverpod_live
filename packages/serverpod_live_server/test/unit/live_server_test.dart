@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_live_server/serverpod_live_server.dart'
     hide Endpoints, Protocol;
 import 'package:serverpod_live_server/src/services/live_connection_registry.dart';
@@ -70,6 +73,63 @@ void main() {
       );
     });
 
+    test('Redis fanOut reports a broker rejection after returning', () async {
+      final failure = Completer<Object>();
+      final server = LiveServer.createForTesting(
+        authorize: constantAuthorizer(true),
+        deliveryMode: LiveDeliveryMode.redis,
+        redisFanout: const LiveRedisFanoutConfig(maxAttempts: 1),
+        messagePublisher: _FalsePublisher(),
+        onFanoutError: (error, _) => failure.complete(error),
+      );
+
+      await server.fanOut(makeEvent(cursor: 1));
+
+      expect(
+        await failure.future.timeout(const Duration(seconds: 1)),
+        isA<LiveRedisFanoutException>(),
+      );
+    });
+
+    test('Redis fanOut does not wait for a slow broker', () async {
+      final publisher = _BlockingPublisher();
+      final server = LiveServer.createForTesting(
+        authorize: constantAuthorizer(true),
+        deliveryMode: LiveDeliveryMode.redis,
+        redisFanout: const LiveRedisFanoutConfig(
+          maxAttempts: 1,
+          deliveryTimeout: Duration(seconds: 5),
+        ),
+        messagePublisher: publisher,
+      );
+
+      await server.fanOut(makeEvent(cursor: 1));
+      await publisher.started.future.timeout(const Duration(seconds: 1));
+      expect(publisher.completed, isFalse);
+
+      publisher.release.complete();
+      await publisher.finished.future.timeout(const Duration(seconds: 1));
+      expect(publisher.completed, isTrue);
+    });
+
+    test('Redis fanOut retries a transient broker failure', () async {
+      final publisher = _FlakyPublisher();
+      final server = LiveServer.createForTesting(
+        authorize: constantAuthorizer(true),
+        deliveryMode: LiveDeliveryMode.redis,
+        redisFanout: const LiveRedisFanoutConfig(
+          maxAttempts: 2,
+          initialRetryDelay: Duration.zero,
+        ),
+        messagePublisher: publisher,
+        onFanoutError: (_, _) => fail('The retry should have succeeded.'),
+      );
+
+      await server.fanOut(makeEvent(cursor: 1));
+      await publisher.succeeded.future.timeout(const Duration(seconds: 1));
+      expect(publisher.calls, 2);
+    });
+
     test('fanOut delivers to subscribers via LiveConnectionRegistry', () {
       // The connection registry is internal; we assert by reaching into the
       // publish path indirectly: a subscriber added through `LiveServer`'s
@@ -101,4 +161,38 @@ void main() {
       },
     );
   });
+}
+
+class _FalsePublisher implements LiveMessagePublisher {
+  @override
+  Future<bool> post(String topic, SerializableModel message) async => false;
+}
+
+class _BlockingPublisher implements LiveMessagePublisher {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  final finished = Completer<void>();
+  var completed = false;
+
+  @override
+  Future<bool> post(String topic, SerializableModel message) async {
+    started.complete();
+    await release.future;
+    completed = true;
+    finished.complete();
+    return true;
+  }
+}
+
+class _FlakyPublisher implements LiveMessagePublisher {
+  var calls = 0;
+  final succeeded = Completer<void>();
+
+  @override
+  Future<bool> post(String topic, SerializableModel message) async {
+    calls++;
+    if (calls == 1) return false;
+    succeeded.complete();
+    return true;
+  }
 }

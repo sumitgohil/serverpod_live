@@ -9,8 +9,10 @@ import 'live_command_registry.dart';
 import 'live_connection_registry.dart';
 import 'live_delivery_mode.dart';
 import 'live_event_store.dart';
+import 'live_message_publisher.dart';
 import 'live_presence_config.dart';
 import 'live_presence_registry.dart';
+import 'live_redis_fanout_config.dart';
 import 'live_retention.dart';
 import 'live_snapshot.dart';
 
@@ -21,8 +23,14 @@ class LiveServer {
     required this.retention,
     required LivePresenceConfig presence,
     required this.deliveryMode,
+    required LiveRedisFanoutConfig redisFanout,
+    LiveMessagePublisher? messagePublisher,
+    LiveFanoutErrorHandler? onFanoutError,
   }) : _authorize = authorize,
-       _presence = LivePresenceRegistry(presence);
+       _presence = LivePresenceRegistry(presence),
+       _redisFanout = redisFanout,
+       _messagePublisher = messagePublisher,
+       _onFanoutError = onFanoutError ?? _reportUnhandledFanoutError;
 
   static LiveServer? _instance;
 
@@ -33,12 +41,19 @@ class LiveServer {
     LiveRetention retention = const LiveRetention(maxEventsPerChannel: 1000),
     LivePresenceConfig presence = const LivePresenceConfig(),
     LiveDeliveryMode deliveryMode = LiveDeliveryMode.local,
+    LiveRedisFanoutConfig redisFanout = const LiveRedisFanoutConfig(),
+    LiveFanoutErrorHandler? onFanoutError,
   }) {
     final live = LiveServer._(
       authorize: authorize,
       retention: retention,
       presence: presence,
       deliveryMode: deliveryMode,
+      redisFanout: redisFanout,
+      messagePublisher: ServerpodLiveMessagePublisher(
+        pod.server.messageCentral,
+      ),
+      onFanoutError: onFanoutError,
     );
     _instance = live;
     return live;
@@ -52,12 +67,18 @@ class LiveServer {
     LiveRetention retention = const LiveRetention(maxEventsPerChannel: 1000),
     LivePresenceConfig presence = const LivePresenceConfig(),
     LiveDeliveryMode deliveryMode = LiveDeliveryMode.local,
+    LiveRedisFanoutConfig redisFanout = const LiveRedisFanoutConfig(),
+    LiveMessagePublisher? messagePublisher,
+    LiveFanoutErrorHandler? onFanoutError,
   }) {
     final live = LiveServer._(
       authorize: authorize,
       retention: retention,
       presence: presence,
       deliveryMode: deliveryMode,
+      redisFanout: redisFanout,
+      messagePublisher: messagePublisher,
+      onFanoutError: onFanoutError,
     );
     _instance = live;
     return live;
@@ -81,6 +102,10 @@ class LiveServer {
   final LiveChannelLock _channelLock = LiveChannelLock();
   final LiveConnectionRegistry _connections = LiveConnectionRegistry();
   final LivePresenceRegistry _presence;
+  final LiveRedisFanoutConfig _redisFanout;
+  final LiveMessagePublisher? _messagePublisher;
+  final LiveFanoutErrorHandler _onFanoutError;
+  final Map<String, Future<void>> _fanoutTails = {};
 
   /// Server-owned command handlers available to connected clients.
   final LiveCommandRegistry commands = LiveCommandRegistry();
@@ -188,25 +213,27 @@ class LiveServer {
 
   /// Delivers an already committed durable [event] to connected subscribers.
   ///
-  /// Redis delivery is best effort. The durable record remains the recovery
-  /// source if Redis is briefly unavailable or a subscriber misses a message.
-  /// Redis mode requires the [session] that committed the event.
+  /// Redis delivery is queued after commit and does not delay the caller.
+  ///
+  /// The durable record remains the recovery source if Redis is unavailable or
+  /// a subscriber misses a message. Redis work is serialized per channel,
+  /// retried according to [LiveRedisFanoutConfig], and failures are sent to the
+  /// configured [LiveFanoutErrorHandler]. A [session] is only required when no
+  /// process-wide [LiveMessagePublisher] was supplied during initialization.
   Future<void> fanOut(LiveEvent event, {Session? session}) async {
     if (deliveryMode == LiveDeliveryMode.local) {
       _connections.publish(event);
       return;
     }
-    if (session == null) {
+    final publisher =
+        _messagePublisher ??
+        (session == null
+            ? null
+            : ServerpodLiveMessagePublisher(session.server.messageCentral));
+    if (publisher == null) {
       throw StateError('Redis fan-out requires the publishing Session.');
     }
-    final posted = await session.messages.postMessage(
-      _eventTopic(event.channel),
-      event,
-      global: true,
-    );
-    if (!posted) {
-      throw LiveRedisFanoutException(_eventTopic(event.channel));
-    }
+    _queueRedisMessage(_eventTopic(event.channel), event, publisher);
   }
 
   /// Reads the current cursor for an application snapshot.
@@ -290,7 +317,7 @@ class LiveServer {
     final subscriber = _presence.join(join, participantId);
     try {
       if (deliveryMode == LiveDeliveryMode.redis) {
-        await _postPresence(
+        _postPresence(
           session,
           join.channel,
           LivePresenceFrame(
@@ -318,7 +345,7 @@ class LiveServer {
     if (participantId == null) return;
     _presence.heartbeat(join, participantId);
     if (deliveryMode == LiveDeliveryMode.redis) {
-      await _postPresence(
+      _postPresence(
         session,
         join.channel,
         LivePresenceFrame(
@@ -406,19 +433,75 @@ class LiveServer {
     }
   }
 
-  Future<void> _postPresence(
+  void _postPresence(
     Session session,
     String channel,
     LivePresenceFrame frame,
-  ) async {
+  ) {
     if (frame.participant == null) return;
     final topic = _presenceTopic(channel);
-    final posted = await session.messages.postMessage(
-      topic,
-      frame,
-      global: true,
+    final publisher =
+        _messagePublisher ??
+        ServerpodLiveMessagePublisher(session.server.messageCentral);
+    _queueRedisMessage(topic, frame, publisher);
+  }
+
+  void _queueRedisMessage(
+    String topic,
+    SerializableModel message,
+    LiveMessagePublisher publisher,
+  ) {
+    final previous = _fanoutTails[topic];
+    final queued =
+        (previous == null
+                ? Future<void>.value()
+                : previous.catchError((Object _, StackTrace _) {}))
+            .then((_) => _postRedisMessage(topic, message, publisher));
+    late final Future<void> tracked;
+    tracked = queued.whenComplete(() {
+      if (identical(_fanoutTails[topic], tracked)) {
+        _fanoutTails.remove(topic);
+      }
+    });
+    _fanoutTails[topic] = tracked;
+    unawaited(
+      tracked.catchError((Object error, StackTrace stackTrace) {
+        _onFanoutError(error, stackTrace);
+      }),
     );
-    if (!posted) throw LiveRedisFanoutException(topic);
+  }
+
+  Future<void> _postRedisMessage(
+    String topic,
+    SerializableModel message,
+    LiveMessagePublisher publisher,
+  ) async {
+    Object? lastError;
+    StackTrace? lastStackTrace;
+    for (var attempt = 0; attempt < _redisFanout.maxAttempts; attempt++) {
+      try {
+        final posted = await publisher
+            .post(topic, message)
+            .timeout(_redisFanout.deliveryTimeout);
+        if (posted) return;
+        lastError = LiveRedisFanoutException(topic);
+        lastStackTrace = StackTrace.current;
+      } on Object catch (error, stackTrace) {
+        lastError = error;
+        lastStackTrace = stackTrace;
+      }
+      if (attempt + 1 < _redisFanout.maxAttempts) {
+        await Future<void>.delayed(_redisFanout.retryDelay(attempt));
+      }
+    }
+    Error.throwWithStackTrace(lastError!, lastStackTrace!);
+  }
+
+  static void _reportUnhandledFanoutError(
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    Zone.current.handleUncaughtError(error, stackTrace);
   }
 
   static String _eventTopic(String channel) => 'serverpod_live.events:$channel';

@@ -66,11 +66,25 @@ redis:
 ```
 
 Use `LiveDeliveryMode.redis` only when Redis is enabled. Redis fan-out is best
-effort; an unavailable or missed Redis message is repaired by durable replay.
+effort and asynchronous: it runs after the durable commit and never delays a
+successful `publish` or command acknowledgement. Each topic has a bounded
+publication timeout and retries; set `onFanoutError` to record a final delivery
+failure. An unavailable or missed Redis message is repaired by durable replay.
 Channel cursors remain globally ordered through PostgreSQL transactions, with
 bounded retries for transient cross-instance contention. Presence is soft
 state: remote rosters converge through join/heartbeat updates and expire when
 heartbeats stop.
+
+```dart
+final live = LiveServer.initialize(
+  pod,
+  authorize: authorize,
+  deliveryMode: LiveDeliveryMode.redis,
+  onFanoutError: (error, stackTrace) {
+    // Send this to your application's error reporting service.
+  },
+);
+```
 
 ## Client and Flutter usage
 

@@ -68,6 +68,39 @@ void main() {
         },
       );
 
+      test('publish commits without waiting for a slow Redis broker', () async {
+        final publisher = _BlockingPublisher();
+        final source = LiveServer.createForTesting(
+          authorize: (session, channel) async => channel.startsWith('redis:'),
+          deliveryMode: LiveDeliveryMode.redis,
+          redisFanout: const LiveRedisFanoutConfig(
+            maxAttempts: 1,
+            deliveryTimeout: Duration(seconds: 5),
+          ),
+          messagePublisher: publisher,
+        );
+        final session = sessionBuilder.build();
+        try {
+          final event = await source
+              .publish(
+                session,
+                channel: 'redis:slow-broker-${Uuid().v4()}',
+                eventType: 'redis.slow',
+                payloadJson: '{}',
+                mutate: (_) async {},
+              )
+              .timeout(const Duration(seconds: 1));
+
+          expect(event.cursor, 1);
+          await publisher.started.future.timeout(const Duration(seconds: 1));
+          expect(publisher.completed, isFalse);
+        } finally {
+          publisher.release.complete();
+          await publisher.finished.future.timeout(const Duration(seconds: 1));
+          await session.close();
+        }
+      });
+
       test(
         'presence heartbeats from one instance update another roster',
         () async {
@@ -128,8 +161,8 @@ void main() {
 
       test('remote presence expires when its heartbeats stop', () async {
         const presence = LivePresenceConfig(
-          heartbeatInterval: Duration(milliseconds: 25),
-          expiry: Duration(milliseconds: 75),
+          heartbeatInterval: Duration(milliseconds: 100),
+          expiry: Duration(milliseconds: 400),
         );
         final source = LiveServer.createForTesting(
           authorize: (session, channel) async => channel.startsWith('redis:'),
@@ -177,7 +210,7 @@ void main() {
         try {
           await targetSnapshot.future.timeout(const Duration(seconds: 5));
           targetHeartbeat = Timer.periodic(
-            const Duration(milliseconds: 20),
+            const Duration(milliseconds: 75),
             (_) => target.heartbeatPresence(targetSession, targetJoin),
           );
           sourceSubscription = source
@@ -239,6 +272,65 @@ void main() {
       });
 
       test(
+        'a third instance replays multi-publisher events by cursor',
+        () async {
+          final firstPublisher = LiveServer.createForTesting(
+            authorize: (session, channel) async => channel.startsWith('redis:'),
+            deliveryMode: LiveDeliveryMode.redis,
+          );
+          final secondPublisher = LiveServer.createForTesting(
+            authorize: (session, channel) async => channel.startsWith('redis:'),
+            deliveryMode: LiveDeliveryMode.redis,
+          );
+          final replayingInstance = LiveServer.createForTesting(
+            authorize: (session, channel) async => channel.startsWith('redis:'),
+            deliveryMode: LiveDeliveryMode.redis,
+          );
+          final channel = 'redis:multi-publisher-replay-${Uuid().v4()}';
+          final firstSession = sessionBuilder.build();
+          final secondSession = sessionBuilder.build();
+          final replaySession = sessionBuilder.build();
+          try {
+            final first = await firstPublisher.publish(
+              firstSession,
+              channel: channel,
+              eventType: 'redis.replay',
+              payloadJson: '{"publisher":"first"}',
+              mutate: (_) async {},
+            );
+            final second = await secondPublisher.publish(
+              secondSession,
+              channel: channel,
+              eventType: 'redis.replay',
+              payloadJson: '{"publisher":"second"}',
+              mutate: (_) async {},
+            );
+
+            final frames = await replayingInstance
+                .subscribe(
+                  replaySession,
+                  LiveSubscription(channel: channel, afterCursor: 0),
+                )
+                .take(3)
+                .toList();
+
+            expect(
+              frames
+                  .where((frame) => frame.kind == LiveFrameKind.event)
+                  .map((frame) => frame.event!.cursor),
+              [first.cursor, second.cursor],
+            );
+            expect(frames.last.kind, LiveFrameKind.synchronized);
+            expect(frames.last.cursor, second.cursor);
+          } finally {
+            await firstSession.close();
+            await secondSession.close();
+            await replaySession.close();
+          }
+        },
+      );
+
+      test(
         'a reconnect on another instance replays missed events in order',
         () async {
           final source = LiveServer.createForTesting(
@@ -291,4 +383,20 @@ void main() {
     },
     rollbackDatabase: RollbackDatabase.disabled,
   );
+}
+
+class _BlockingPublisher implements LiveMessagePublisher {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  final finished = Completer<void>();
+  var completed = false;
+
+  @override
+  Future<bool> post(String topic, SerializableModel message) async {
+    started.complete();
+    await release.future;
+    completed = true;
+    finished.complete();
+    return true;
+  }
 }

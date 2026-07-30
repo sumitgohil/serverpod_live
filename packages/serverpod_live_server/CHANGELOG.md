@@ -3,6 +3,8 @@
 - Added opt-in Redis-backed cross-instance fan-out for durable events and
   ephemeral presence.
 - Added bounded retries for transient PostgreSQL cursor-allocation contention.
+- Made Redis fan-out asynchronous, bounded, retried, and observable through a
+  host-provided failure callback.
 
 ## 0.1.0
 
