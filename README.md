@@ -108,6 +108,14 @@ for every push and pull request. To reproduce that service setup locally:
 docker compose -f packages/serverpod_live_server/docker-compose.yaml up -d --wait
 ```
 
+The 100,000-update presence coalescing stress suite is tagged `stress` and runs
+weekly or on demand, rather than on every pull request:
+
+```sh
+cd packages/serverpod_live_server
+dart test --tags stress
+```
+
 ## Client and Flutter usage
 
 ```dart
