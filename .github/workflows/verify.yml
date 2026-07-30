@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Analyze and test
+  integration:
+    name: Docker-backed integration
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -72,3 +72,44 @@ jobs:
           docker compose
           -f packages/serverpod_live_server/docker-compose.yaml
           down --volumes
+
+  portable:
+    name: Portable checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install Flutter and Dart
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.2
+          channel: stable
+          cache: true
+
+      - name: Resolve workspace dependencies
+        run: flutter pub get
+
+      - name: Analyze and test server without infrastructure
+        working-directory: packages/serverpod_live_server
+        run: |
+          dart analyze --fatal-infos
+          dart test --exclude-tags integration --exclude-tags stress
+
+      - name: Analyze and test the Dart client
+        working-directory: packages/serverpod_live_client
+        run: |
+          dart analyze --fatal-infos
+          dart test
+
+      - name: Analyze and test the Flutter package
+        working-directory: packages/serverpod_live_flutter
+        run: |
+          flutter analyze
+          flutter test

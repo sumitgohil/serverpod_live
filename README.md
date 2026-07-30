@@ -102,7 +102,9 @@ the host explicitly needs the broker-delivery result.
 GitHub Actions provisions the same PostgreSQL and Redis services used by the
 integration suite, then runs formatting, fatal-info analysis, all server tests
 (including Redis fan-out), the Dart-client suite, and the Flutter-package suite
-for every push and pull request. To reproduce that service setup locally:
+for every push and pull request. A macOS/Windows/Linux matrix also runs the
+non-integration server, Dart-client, and Flutter checks. To reproduce the Linux
+integration service setup locally:
 
 ```sh
 docker compose -f packages/serverpod_live_server/docker-compose.yaml up -d --wait
