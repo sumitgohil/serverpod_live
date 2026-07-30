@@ -3,6 +3,19 @@
 Flutter lifecycle support for `serverpod_live_client`, with no state-management
 dependency.
 
+## Install
+
+```yaml
+dependencies:
+  serverpod_live_flutter: ^0.1.0
+```
+
+## Manage app lifecycle
+
+Register the live resources owned by a screen or feature. The lifecycle owner
+pauses them while the application is in the background, resumes them on the
+foreground, and disposes every resource when its owner is disposed.
+
 ```dart
 final lifecycle = LiveChannelLifecycle()
   ..register(channel)
@@ -16,11 +29,10 @@ void dispose() {
 }
 ```
 
-The lifecycle owner pauses registered resources in the background and resumes
-them on foregrounding. Collections recover from their saved cursor; presence
-is ephemeral and rejoins with its configured identity.
+Collections resume from their saved cursor and reload an authoritative snapshot
+when a retention resync is required. Presence is ephemeral and rejoins with its
+configured identity. The behavior is identical for local and Redis-backed
+Serverpod Live deployments.
 
-Serverpod Live provides at-least-once delivery with per-channel ordering. The
-server can use either local or Redis-backed cross-instance fan-out; Flutter
-lifecycle behavior is identical in both deployments. See the workspace
-[README](../../README.md) for the full contract and setup.
+For server setup and complete examples, see the
+[repository README](https://github.com/sumitgohil/serverpod_live#readme).

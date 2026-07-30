@@ -1,8 +1,12 @@
 name: serverpod_live_flutter
-description: "A new Flutter package project."
-publish_to: none
-version: 0.0.1
-homepage:
+description: Flutter lifecycle support for Serverpod Live channels, collections, and presence.
+version: 0.1.0
+repository: https://github.com/sumitgohil/serverpod_live
+issue_tracker: https://github.com/sumitgohil/serverpod_live/issues
+topics:
+  - serverpod
+  - flutter
+  - realtime
 
 environment:
   sdk: ^3.10.0
@@ -13,8 +17,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  serverpod_live_client:
-    path: ../serverpod_live_client
+  serverpod_live_client: ^0.1.0
 
 dev_dependencies:
   flutter_test:

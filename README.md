@@ -4,6 +4,35 @@ Serverpod Live is a collaboration module for Serverpod 3.4.11. It provides
 durable typed channels, idempotent server-authoritative commands,
 snapshot-backed collections, and ephemeral presence.
 
+## Packages
+
+- [`serverpod_live_server`](packages/serverpod_live_server) provides the
+  Serverpod module, durable storage, commands, and presence services.
+- [`serverpod_live_client`](packages/serverpod_live_client) provides headless
+  Dart channels, collections, commands, and presence APIs.
+- [`serverpod_live_flutter`](packages/serverpod_live_flutter) adds Flutter
+  lifecycle management without a state-management dependency.
+
+For a hosted application, add the server package to the Serverpod host and the
+client package to the Dart or Flutter client. Flutter applications can also add
+the lifecycle package:
+
+```yaml
+dependencies:
+  serverpod_live_client: ^0.1.0
+  serverpod_live_flutter: ^0.1.0
+```
+
+The Serverpod host adds:
+
+```yaml
+dependencies:
+  serverpod_live_server: ^0.1.0
+```
+
+The first public release is `0.1.0`. See each package README for focused
+installation and usage guidance.
+
 ## Delivery contract
 
 - Durable channel and collection events are ordered per channel and delivered

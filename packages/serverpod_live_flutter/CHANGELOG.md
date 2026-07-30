@@ -1,4 +1,4 @@
-## 0.0.1
+## 0.1.0
 
-* Added lifecycle management for durable channels, live collections, and
+* First public release with lifecycle management for durable channels, live collections, and
   ephemeral presence.
