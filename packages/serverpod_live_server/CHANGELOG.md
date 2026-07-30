@@ -5,6 +5,8 @@
 - Added bounded retries for transient PostgreSQL cursor-allocation contention.
 - Made Redis fan-out asynchronous, bounded, retried, and observable through a
   host-provided failure callback.
+- Coalesced repeated remote presence updates per participant before local
+  rebroadcast.
 
 ## 0.1.0
 

@@ -21,5 +21,6 @@ Redis mode uses Serverpod MessageCentral to deliver committed events and
 presence updates between instances sharing PostgreSQL and Redis; replay from
 PostgreSQL repairs missed Redis messages. Redis delivery happens asynchronously
 after commit, with bounded retries and an optional `onFanoutError` callback for
-final failures. See the workspace [README](../../README.md) for deployment
-details and complete examples.
+final failures. Remote presence updates are coalesced per participant (50 ms by
+default), while joins and leaves remain immediate. See the workspace
+[README](../../README.md) for deployment details and complete examples.

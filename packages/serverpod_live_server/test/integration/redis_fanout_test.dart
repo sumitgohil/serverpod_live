@@ -196,7 +196,8 @@ void main() {
                 targetSnapshot.complete();
               }
               if (frame.participant?.id != 'source') return;
-              if (frame.kind == LivePresenceFrameKind.updated &&
+              if ((frame.kind == LivePresenceFrameKind.entered ||
+                      frame.kind == LivePresenceFrameKind.updated) &&
                   !sourceEntered.isCompleted) {
                 sourceEntered.complete();
               }

@@ -73,7 +73,10 @@ failure. An unavailable or missed Redis message is repaired by durable replay.
 Channel cursors remain globally ordered through PostgreSQL transactions, with
 bounded retries for transient cross-instance contention. Presence is soft
 state: remote rosters converge through join/heartbeat updates and expire when
-heartbeats stop.
+heartbeats stop. Repeated remote updates for one participant are coalesced to
+their latest state over a configurable 50 ms window; joins and leaves remain
+immediate. This keeps high-frequency metadata or heartbeat traffic from
+rebroadcasting every intermediate update to local subscribers.
 
 ```dart
 final live = LiveServer.initialize(

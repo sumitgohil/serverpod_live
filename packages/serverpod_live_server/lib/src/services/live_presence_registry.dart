@@ -14,6 +14,8 @@ class LivePresenceRegistry {
   late final Timer _pruneTimer;
   final Map<String, Map<String, _PresenceEntry>> _entries = {};
   final Map<String, Set<LivePresenceSubscriber>> _subscribers = {};
+  final Map<String, Map<String, LiveParticipant>> _pendingRemoteUpdates = {};
+  final Map<String, Timer> _remoteUpdateTimers = {};
   var _disposed = false;
 
   /// Adds or refreshes a participant and returns its stream subscriber.
@@ -92,17 +94,23 @@ class LivePresenceRegistry {
       case LivePresenceFrameKind.entered:
       case LivePresenceFrameKind.updated:
         final entries = _entries.putIfAbsent(channel, () => {});
-        final entry = entries[participant.id] ?? _PresenceEntry(participant);
+        final previous = entries[participant.id];
+        final entry = previous ?? _PresenceEntry(participant);
         entry.participant = participant;
         entries[participant.id] = entry;
-        _broadcast(
-          channel,
-          LivePresenceFrame(
-            kind: LivePresenceFrameKind.updated,
-            participant: participant,
-          ),
-        );
+        if (previous == null) {
+          _broadcast(
+            channel,
+            LivePresenceFrame(
+              kind: LivePresenceFrameKind.entered,
+              participant: participant,
+            ),
+          );
+        } else {
+          _queueRemoteUpdate(channel, participant);
+        }
       case LivePresenceFrameKind.left:
+        _discardPendingRemoteUpdate(channel, participant.id);
         final entry = _entries[channel]?.remove(participant.id);
         if (entry != null) {
           _broadcast(
@@ -153,6 +161,11 @@ class LivePresenceRegistry {
         .toList(growable: false);
     _subscribers.clear();
     _entries.clear();
+    for (final timer in _remoteUpdateTimers.values) {
+      timer.cancel();
+    }
+    _remoteUpdateTimers.clear();
+    _pendingRemoteUpdates.clear();
     for (final subscriber in subscribers) {
       if (!subscriber.controller.isClosed) {
         unawaited(subscriber.controller.close());
@@ -179,6 +192,46 @@ class LivePresenceRegistry {
     }
   }
 
+  void _queueRemoteUpdate(String channel, LiveParticipant participant) {
+    _pendingRemoteUpdates.putIfAbsent(channel, () => {})[participant.id] =
+        participant;
+    if (_remoteUpdateTimers.containsKey(channel)) return;
+    _remoteUpdateTimers[channel] = Timer(
+      _config.remoteUpdateCoalesceWindow,
+      () => _flushRemoteUpdates(channel),
+    );
+  }
+
+  void _flushRemoteUpdates(String channel) {
+    _remoteUpdateTimers.remove(channel);
+    final pending = _pendingRemoteUpdates.remove(channel);
+    if (pending == null) return;
+    for (final participant in pending.values) {
+      if (!identical(
+        _entries[channel]?[participant.id]?.participant,
+        participant,
+      )) {
+        continue;
+      }
+      _broadcast(
+        channel,
+        LivePresenceFrame(
+          kind: LivePresenceFrameKind.updated,
+          participant: participant,
+        ),
+      );
+    }
+  }
+
+  void _discardPendingRemoteUpdate(String channel, String participantId) {
+    final pending = _pendingRemoteUpdates[channel];
+    if (pending == null) return;
+    pending.remove(participantId);
+    if (pending.isNotEmpty) return;
+    _pendingRemoteUpdates.remove(channel);
+    _remoteUpdateTimers.remove(channel)?.cancel();
+  }
+
   void _prune() {
     final now = DateTime.now().toUtc();
     for (final channel in List<String>.from(_entries.keys)) {
@@ -186,6 +239,7 @@ class LivePresenceRegistry {
       for (final entry in List<_PresenceEntry>.from(entries.values)) {
         if (!entry.participant.expiresAt.isAfter(now)) {
           entries.remove(entry.participant.id);
+          _discardPendingRemoteUpdate(channel, entry.participant.id);
           _broadcast(
             channel,
             LivePresenceFrame(

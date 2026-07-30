@@ -201,6 +201,128 @@ void main() {
       registry.dispose();
     });
 
+    test('coalesces 100 rapid remote updates to the latest participant', () {
+      fakeAsync((async) {
+        final registry = LivePresenceRegistry(
+          const LivePresenceConfig(
+            heartbeatInterval: Duration(seconds: 1),
+            expiry: Duration(minutes: 1),
+            remoteUpdateCoalesceWindow: Duration(milliseconds: 50),
+          ),
+        );
+        final observer = registry.join(_join('observer'), 'observer');
+        final frames = <LivePresenceFrame>[];
+        observer.controller.stream.listen(frames.add);
+        final expiry = DateTime.now().toUtc().add(const Duration(minutes: 1));
+
+        registry.applyRemote(
+          'board:demo',
+          LivePresenceFrame(
+            kind: LivePresenceFrameKind.entered,
+            participant: LiveParticipant(
+              id: 'remote',
+              displayName: 'Remote 0',
+              expiresAt: expiry,
+            ),
+          ),
+        );
+        for (var index = 1; index <= 100; index++) {
+          registry.applyRemote(
+            'board:demo',
+            LivePresenceFrame(
+              kind: LivePresenceFrameKind.updated,
+              participant: LiveParticipant(
+                id: 'remote',
+                displayName: 'Remote $index',
+                expiresAt: expiry,
+              ),
+            ),
+          );
+        }
+
+        async.elapse(const Duration(milliseconds: 49));
+        expect(
+          frames.where(
+            (frame) =>
+                frame.kind == LivePresenceFrameKind.updated &&
+                frame.participant?.id == 'remote',
+          ),
+          isEmpty,
+        );
+
+        async.elapse(const Duration(milliseconds: 1));
+        final updates = frames
+            .where(
+              (frame) =>
+                  frame.kind == LivePresenceFrameKind.updated &&
+                  frame.participant?.id == 'remote',
+            )
+            .toList();
+        expect(updates, hasLength(1));
+        expect(updates.single.participant?.displayName, 'Remote 100');
+        registry.dispose();
+      });
+    });
+
+    test('remote departure cancels a pending coalesced update', () {
+      fakeAsync((async) {
+        final registry = LivePresenceRegistry(
+          const LivePresenceConfig(
+            remoteUpdateCoalesceWindow: Duration(seconds: 1),
+          ),
+        );
+        final observer = registry.join(_join('observer'), 'observer');
+        final frames = <LivePresenceFrame>[];
+        observer.controller.stream.listen(frames.add);
+        final participant = LiveParticipant(
+          id: 'remote',
+          displayName: 'Remote',
+          expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 1)),
+        );
+
+        registry.applyRemote(
+          'board:demo',
+          LivePresenceFrame(
+            kind: LivePresenceFrameKind.entered,
+            participant: participant,
+          ),
+        );
+        registry.applyRemote(
+          'board:demo',
+          LivePresenceFrame(
+            kind: LivePresenceFrameKind.updated,
+            participant: participant,
+          ),
+        );
+        registry.applyRemote(
+          'board:demo',
+          LivePresenceFrame(
+            kind: LivePresenceFrameKind.left,
+            participant: participant,
+          ),
+        );
+        async.elapse(const Duration(seconds: 1));
+
+        expect(
+          frames.where(
+            (frame) =>
+                frame.kind == LivePresenceFrameKind.updated &&
+                frame.participant?.id == 'remote',
+          ),
+          isEmpty,
+        );
+        expect(
+          frames.where(
+            (frame) =>
+                frame.kind == LivePresenceFrameKind.left &&
+                frame.participant?.id == 'remote',
+          ),
+          hasLength(1),
+        );
+        registry.dispose();
+      });
+    });
+
     test('snapshot with participants null clears the roster', () {
       fakeAsync((async) {
         final registry = LivePresenceRegistry(tinyPresence());
