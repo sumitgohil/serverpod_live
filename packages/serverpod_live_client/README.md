@@ -18,6 +18,7 @@ duplicate cursors. Collections reload their authoritative snapshot when
 retention produces `resyncRequired`. Commands are server-authoritative and
 idempotent by client command ID; state changes only from durable events.
 
-Presence is separate and ephemeral. This release is local-server only and
-provides at-least-once delivery with per-channel ordering. See the workspace
+Presence is separate and ephemeral. The client delivery contract is unchanged
+between local and Redis-backed server deployments: durable events remain
+at-least-once and ordered per channel. See the workspace
 [README](../../README.md) for setup and complete examples.

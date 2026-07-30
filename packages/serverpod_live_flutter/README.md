@@ -20,6 +20,7 @@ The lifecycle owner pauses registered resources in the background and resumes
 them on foregrounding. Collections recover from their saved cursor; presence
 is ephemeral and rejoins with its configured identity.
 
-Serverpod Live provides local-server, at-least-once delivery with per-channel
-ordering. It has no cross-instance or Redis guarantee. See the workspace
+Serverpod Live provides at-least-once delivery with per-channel ordering. The
+server can use either local or Redis-backed cross-instance fan-out; Flutter
+lifecycle behavior is identical in both deployments. See the workspace
 [README](../../README.md) for the full contract and setup.

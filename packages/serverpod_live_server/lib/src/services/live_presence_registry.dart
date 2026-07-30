@@ -75,8 +75,52 @@ class LivePresenceRegistry {
     );
   }
 
+  /// Returns the participant currently represented by [participantId].
+  LiveParticipant? participant(String channel, String participantId) {
+    return _entries[channel]?[participantId]?.participant;
+  }
+
+  /// Applies an ephemeral update received from another Serverpod process.
+  ///
+  /// Remote presence is intentionally soft state. A missed Redis update is
+  /// repaired by the sender's next heartbeat and ultimately expires at the
+  /// [LiveParticipant.expiresAt] timestamp.
+  void applyRemote(String channel, LivePresenceFrame frame) {
+    final participant = frame.participant;
+    if (participant == null) return;
+    switch (frame.kind) {
+      case LivePresenceFrameKind.entered:
+      case LivePresenceFrameKind.updated:
+        final entries = _entries.putIfAbsent(channel, () => {});
+        final entry = entries[participant.id] ?? _PresenceEntry(participant);
+        entry.participant = participant;
+        entries[participant.id] = entry;
+        _broadcast(
+          channel,
+          LivePresenceFrame(
+            kind: LivePresenceFrameKind.updated,
+            participant: participant,
+          ),
+        );
+      case LivePresenceFrameKind.left:
+        final entry = _entries[channel]?.remove(participant.id);
+        if (entry != null) {
+          _broadcast(
+            channel,
+            LivePresenceFrame(
+              kind: LivePresenceFrameKind.left,
+              participant: entry.participant,
+            ),
+          );
+        }
+      case LivePresenceFrameKind.snapshot:
+      case LivePresenceFrameKind.authorizationDenied:
+        return;
+    }
+  }
+
   /// Removes a stream subscriber and emits left when its final connection ends.
-  Future<void> remove(String channel, LivePresenceSubscriber subscriber) async {
+  Future<void> remove(String channel, LivePresenceSubscriber subscriber) {
     _subscribers[channel]?.remove(subscriber);
     if (_subscribers[channel]?.isEmpty ?? false) _subscribers.remove(channel);
     final entry = _entries[channel]?[subscriber.participantId];
@@ -92,8 +136,11 @@ class LivePresenceRegistry {
       );
     }
     if (!subscriber.controller.isClosed) {
-      await subscriber.controller.close();
+      // Closing from the surrounding stream generator's cancellation path must
+      // not wait for that same cancellation to complete.
+      unawaited(subscriber.controller.close());
     }
+    return Future<void>.value();
   }
 
   /// Stops pruning and closes every open presence stream.

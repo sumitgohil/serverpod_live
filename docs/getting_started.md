@@ -280,5 +280,8 @@ contains a ready-made version of this workflow.
 - A repeated event does not get applied twice by the client.
 - Commands are safe to retry.
 
-This version is designed for one Serverpod server process. Redis fan-out and
-multi-server coordination are separate future deployment concerns.
+For a multi-server deployment, enable Redis in every Serverpod configuration
+and add `deliveryMode: LiveDeliveryMode.redis` to `LiveServer.initialize`.
+All instances must share the same PostgreSQL database and Redis deployment.
+Redis delivers updates quickly between instances; durable PostgreSQL replay
+still recovers any message a client misses during reconnects.

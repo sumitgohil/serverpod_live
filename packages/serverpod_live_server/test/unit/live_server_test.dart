@@ -52,11 +52,21 @@ void main() {
       expect(LiveServer.instance, isNot(same(first)));
     });
 
-    test('fanOut without subscribers does not throw', () {
-      LiveServer.createForTesting(authorize: constantAuthorizer(true));
-      expect(
-        () => LiveServer.instance.fanOut(makeEvent(cursor: 1)),
-        returnsNormally,
+    test('local fanOut without subscribers completes', () async {
+      final server = LiveServer.createForTesting(
+        authorize: constantAuthorizer(true),
+      );
+      await expectLater(server.fanOut(makeEvent(cursor: 1)), completes);
+    });
+
+    test('Redis fanOut requires the committing session', () async {
+      final server = LiveServer.createForTesting(
+        authorize: constantAuthorizer(true),
+        deliveryMode: LiveDeliveryMode.redis,
+      );
+      await expectLater(
+        server.fanOut(makeEvent(cursor: 1)),
+        throwsA(isA<StateError>()),
       );
     });
 

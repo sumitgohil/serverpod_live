@@ -1,7 +1,7 @@
 # Serverpod Live
 
-Serverpod Live is a local-server collaboration module for Serverpod 3.4.11. It
-provides durable typed channels, idempotent server-authoritative commands,
+Serverpod Live is a collaboration module for Serverpod 3.4.11. It provides
+durable typed channels, idempotent server-authoritative commands,
 snapshot-backed collections, and ephemeral presence.
 
 ## Delivery contract
@@ -12,12 +12,15 @@ snapshot-backed collections, and ephemeral presence.
   missed changes replay after that cursor. Retention gaps produce
   `resyncRequired` and force a fresh snapshot.
 - Commands are idempotent by actor identity plus client command ID. Application
-  mutation, durable event, and command receipt commit together; local fan-out
-  occurs only after commit.
+  mutation, durable event, and command receipt commit together; fan-out occurs
+  only after commit.
 - Presence is ephemeral, heartbeat-driven, and has no replay guarantee.
 
-This release runs on one Serverpod process. Redis fan-out, cross-instance
-ordering, and cross-instance presence are intentionally not provided.
+`LiveDeliveryMode.local` is the default for one Serverpod process.
+`LiveDeliveryMode.redis` uses Serverpod's Redis-backed MessageCentral to fan
+out committed events and presence updates across server processes. PostgreSQL
+remains the durable source of truth: a client that misses Redis delivery
+replays from its saved cursor after reconnecting.
 
 ## Server setup
 
@@ -25,6 +28,7 @@ ordering, and cross-instance presence are intentionally not provided.
 final live = LiveServer.initialize(
   pod,
   authorize: (session, channel) async => channel.startsWith('board:'),
+  deliveryMode: LiveDeliveryMode.redis,
 );
 
 live.commands.register(
@@ -48,6 +52,25 @@ live.commands.register(
 
 When publishing inside a command transaction, return the emitted event in
 `LiveCommandResult.events`; this defers local fan-out until commit.
+
+## Multi-server deployment
+
+Enable Redis in each Serverpod environment and point every server instance at
+the same PostgreSQL database and Redis deployment:
+
+```yaml
+redis:
+  enabled: true
+  host: redis.internal
+  port: 6379
+```
+
+Use `LiveDeliveryMode.redis` only when Redis is enabled. Redis fan-out is best
+effort; an unavailable or missed Redis message is repaired by durable replay.
+Channel cursors remain globally ordered through PostgreSQL transactions, with
+bounded retries for transient cross-instance contention. Presence is soft
+state: remote rosters converge through join/heartbeat updates and expire when
+heartbeats stop.
 
 ## Client and Flutter usage
 

@@ -1,12 +1,13 @@
 # serverpod_live_server
 
-The Serverpod Live server module supplies local durable channels, idempotent
+The Serverpod Live server module supplies durable channels, idempotent
 commands, snapshot-backed collections, and ephemeral presence.
 
 ```dart
 final live = LiveServer.initialize(
   pod,
   authorize: (session, channel) async => channel.startsWith('board:'),
+  deliveryMode: LiveDeliveryMode.redis,
 );
 ```
 
@@ -15,6 +16,8 @@ in one transaction. When publishing inside a command handler, return the event
 in `LiveCommandResult.events`; the registry fans it out only after the command
 receipt transaction commits.
 
-Delivery is local-server, at-least-once, and ordered per channel. Redis
-fan-out and cross-instance guarantees are outside this release. See the
-workspace [README](../../README.md) for complete client and collection examples.
+Delivery is at-least-once and ordered per channel. Local mode is the default.
+Redis mode uses Serverpod MessageCentral to deliver committed events and
+presence updates between instances sharing PostgreSQL and Redis; replay from
+PostgreSQL repairs missed Redis messages. See the workspace
+[README](../../README.md) for deployment details and complete examples.
