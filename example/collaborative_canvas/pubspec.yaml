@@ -1,0 +1,14 @@
+name: _
+publish_to: none
+
+environment:
+  sdk: '^3.8.0'
+
+workspace:
+  - collaborative_canvas_client
+  - collaborative_canvas_server
+  - collaborative_canvas_flutter
+
+dependency_overrides:
+  serverpod_live_client:
+    path: ../../packages/serverpod_live_client

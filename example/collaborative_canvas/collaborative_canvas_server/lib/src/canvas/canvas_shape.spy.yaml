@@ -1,0 +1,18 @@
+### A persisted canvas shape in the collaborative canvas.
+class: CanvasShape
+table: canvas_shape
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  canvasId: String
+  type: String
+  x: double
+  y: double
+  width: double
+  height: double
+  color: int
+  strokePointsJson: String?
+  position: int
+
+indexes:
+  canvas_shape_canvas_position:
+    fields: canvasId, position

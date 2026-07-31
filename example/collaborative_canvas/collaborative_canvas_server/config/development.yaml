@@ -1,0 +1,35 @@
+apiServer:
+  port: 8085
+  publicHost: localhost
+  publicPort: 8085
+  publicScheme: http
+
+insightsServer:
+  port: 8086
+  publicHost: localhost
+  publicPort: 8086
+  publicScheme: http
+
+webServer:
+  port: 8087
+  publicHost: localhost
+  publicPort: 8087
+  publicScheme: http
+
+database:
+  host: localhost
+  port: 8090
+  name: collaborative_canvas
+  user: postgres
+
+redis:
+  enabled: false
+  host: localhost
+  port: 8091
+
+maxRequestSize: 524288
+
+sessionLogs:
+  persistentEnabled: true
+  consoleEnabled: true
+  consoleLogFormat: text

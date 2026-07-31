@@ -1,0 +1,4 @@
+class: CanvasSnapshot
+fields:
+  shapes: List<CanvasShape>
+  cursor: int

@@ -1,0 +1,13 @@
+name: collaborative_canvas_client
+description: Client library for Collaborative Canvas demo.
+
+environment:
+  sdk: '^3.8.0'
+
+resolution: workspace
+
+dependencies:
+  serverpod_auth_idp_client: 3.4.11
+  serverpod_client: 3.4.11
+  serverpod_live_client:
+    path: ../../../packages/serverpod_live_client
