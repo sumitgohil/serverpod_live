@@ -32,6 +32,14 @@ jobs:
       - name: Resolve workspace dependencies
         run: flutter pub get
 
+      - name: Configure Serverpod test credentials
+        run: |
+          printf '%s\n' \
+            'test:' \
+            "  database: 'DB_TEST_PASSWORD'" \
+            "  redis: 'REDIS_TEST_PASSWORD'" \
+            > packages/serverpod_live_server/config/passwords.yaml
+
       - name: Start PostgreSQL and Redis
         run: >-
           docker compose
