@@ -5,8 +5,9 @@ import 'package:serverpod_live_flutter/serverpod_live_flutter.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('dispose removes the WidgetsBindingObserver (behavioral check)',
-      (tester) async {
+  testWidgets('dispose removes the WidgetsBindingObserver (behavioral check)', (
+    tester,
+  ) async {
     // We can't introspect the observer list directly, so we exercise the
     // observable behavior: after dispose(), didChangeAppLifecycleState
     // becomes a no-op even if the binding still delivers events.

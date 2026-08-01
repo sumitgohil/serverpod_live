@@ -91,16 +91,17 @@ void main() {
 
   testWidgets('unregister removes the resource from subsequent pause/resume '
       'cycles', (tester) async {
-    final channel = LiveClient.withOpener(
-      (_) => Stream<LiveFrame>.multi((_) {}),
-    ).channel<String>(
-      name: 'board:demo',
-      codec: LiveEventCodec(
-        eventType: 'cardMoved',
-        encode: (v) => v,
-        decode: (v) => v,
-      ),
-    );
+    final channel =
+        LiveClient.withOpener(
+          (_) => Stream<LiveFrame>.multi((_) {}),
+        ).channel<String>(
+          name: 'board:demo',
+          codec: LiveEventCodec(
+            eventType: 'cardMoved',
+            encode: (v) => v,
+            decode: (v) => v,
+          ),
+        );
     final lifecycle = LiveChannelLifecycle()..register(channel);
     channel.resume();
     await tester.pump();
@@ -121,16 +122,15 @@ void main() {
   ) async {
     final lifecycle = LiveChannelLifecycle();
     await lifecycle.dispose();
-    final channel = LiveClient.withOpener(
-      (_) => const Stream.empty(),
-    ).channel<String>(
-      name: 'demo',
-      codec: LiveEventCodec(
-        eventType: 'demo',
-        encode: (v) => v,
-        decode: (v) => v,
-      ),
-    );
+    final channel = LiveClient.withOpener((_) => const Stream.empty())
+        .channel<String>(
+          name: 'demo',
+          codec: LiveEventCodec(
+            eventType: 'demo',
+            encode: (v) => v,
+            decode: (v) => v,
+          ),
+        );
     expect(() => lifecycle.register(channel), throwsA(isA<StateError>()));
     expect(
       () => lifecycle.registerCollection(_dummyCollection()),
@@ -150,16 +150,17 @@ void main() {
       AppLifecycleState.hidden,
       AppLifecycleState.detached,
     ]) {
-      final channel = LiveClient.withOpener(
-        (_) => Stream<LiveFrame>.multi((_) {}),
-      ).channel<String>(
-        name: 'demo-$state',
-        codec: LiveEventCodec(
-          eventType: 'demo',
-          encode: (v) => v,
-          decode: (v) => v,
-        ),
-      );
+      final channel =
+          LiveClient.withOpener(
+            (_) => Stream<LiveFrame>.multi((_) {}),
+          ).channel<String>(
+            name: 'demo-$state',
+            codec: LiveEventCodec(
+              eventType: 'demo',
+              encode: (v) => v,
+              decode: (v) => v,
+            ),
+          );
       final lifecycle = LiveChannelLifecycle()..register(channel);
       channel.resume();
       await tester.pump();
@@ -179,16 +180,17 @@ void main() {
 
   testWidgets('resumed after inactive transitions the channel back to '
       'connected', (tester) async {
-    final channel = LiveClient.withOpener(
-      (_) => Stream<LiveFrame>.multi((_) {}),
-    ).channel<String>(
-      name: 'demo',
-      codec: LiveEventCodec(
-        eventType: 'demo',
-        encode: (v) => v,
-        decode: (v) => v,
-      ),
-    );
+    final channel =
+        LiveClient.withOpener(
+          (_) => Stream<LiveFrame>.multi((_) {}),
+        ).channel<String>(
+          name: 'demo',
+          codec: LiveEventCodec(
+            eventType: 'demo',
+            encode: (v) => v,
+            decode: (v) => v,
+          ),
+        );
     final lifecycle = LiveChannelLifecycle()..register(channel);
     channel.resume();
     await tester.pump();
@@ -208,16 +210,15 @@ void main() {
   testWidgets('registering the same channel twice is idempotent (Set)', (
     tester,
   ) async {
-    final channel = LiveClient.withOpener(
-      (_) => const Stream.empty(),
-    ).channel<String>(
-      name: 'demo',
-      codec: LiveEventCodec(
-        eventType: 'demo',
-        encode: (v) => v,
-        decode: (v) => v,
-      ),
-    );
+    final channel = LiveClient.withOpener((_) => const Stream.empty())
+        .channel<String>(
+          name: 'demo',
+          codec: LiveEventCodec(
+            eventType: 'demo',
+            encode: (v) => v,
+            decode: (v) => v,
+          ),
+        );
     final lifecycle = LiveChannelLifecycle()
       ..register(channel)
       ..register(channel);
@@ -235,9 +236,7 @@ void main() {
 }
 
 LiveCollection<String> _dummyCollection() {
-  return LiveClient.withOpener(
-    (_) => const Stream.empty(),
-  ).collection<String>(
+  return LiveClient.withOpener((_) => const Stream.empty()).collection<String>(
     channel: 'demo',
     codec: LiveCollectionCodec(
       eventType: 'demo',
