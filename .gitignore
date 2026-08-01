@@ -4,6 +4,7 @@
 /build/
 **/build/
 /agent.md
+/reasonix.toml
 
 # Pubspec overrides
 pubspec_overrides.yaml
