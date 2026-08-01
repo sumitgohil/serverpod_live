@@ -52,8 +52,8 @@ jobs:
         working-directory: packages/serverpod_live_server
         run: |
           dart analyze --fatal-infos
-          dart test test/unit
-          dart test test/integration
+          dart test --reporter expanded test/unit
+          dart test --reporter expanded test/integration
 
       - name: Analyze and test the Dart client
         working-directory: packages/serverpod_live_client
