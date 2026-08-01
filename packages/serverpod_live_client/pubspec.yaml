@@ -1,6 +1,6 @@
 name: serverpod_live_client
 description: Typed, resumable real-time channels, collections, commands, and presence for Serverpod.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/sumitgohil/serverpod_live
 issue_tracker: https://github.com/sumitgohil/serverpod_live/issues
 topics:

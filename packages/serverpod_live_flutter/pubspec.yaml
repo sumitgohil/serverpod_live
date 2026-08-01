@@ -1,6 +1,6 @@
 name: serverpod_live_flutter
 description: Flutter lifecycle support for Serverpod Live channels, collections, and presence.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/sumitgohil/serverpod_live
 issue_tracker: https://github.com/sumitgohil/serverpod_live/issues
 topics:

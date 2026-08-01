@@ -37,6 +37,12 @@ When publishing in a command handler, return the event through
 `LiveCommandResult.events` so that fan-out also waits for the receipt
 transaction to commit.
 
+## Example
+
+See [`example/main.dart`](example/main.dart) for the minimal startup wiring.
+Replace the channel check with your own membership lookup; channel names are
+dynamic and do not need to be declared when the server starts.
+
 ## Delivery contract
 
 Durable events are delivered at least once and ordered within a channel. The

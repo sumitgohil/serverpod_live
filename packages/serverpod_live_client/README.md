@@ -32,6 +32,11 @@ domain model. Channels retain their contiguous cursor, reconnect after loss,
 and suppress duplicate cursors. Durable delivery is at least once and ordered
 per channel.
 
+## Example
+
+[`example/main.dart`](example/main.dart) defines a small typed todo event and
+opens a channel with an application's generated module caller.
+
 Use `LiveClient.collection` for snapshot-backed collections. If retained
 history cannot cover the channel cursor, the collection loads a fresh snapshot
 before resubscribing. Commands are server-authoritative and idempotent by

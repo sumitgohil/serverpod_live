@@ -1,3 +1,7 @@
+## 0.1.1
+
+- Added a minimal Serverpod startup example.
+
 ## 0.1.0
 
 - First public release.

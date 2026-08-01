@@ -34,5 +34,10 @@ when a retention resync is required. Presence is ephemeral and rejoins with its
 configured identity. The behavior is identical for local and Redis-backed
 Serverpod Live deployments.
 
+## Example
+
+[`example/main.dart`](example/main.dart) is a minimal Flutter app that creates
+and disposes a lifecycle owner with its screen.
+
 For server setup and complete examples, see the
 [repository README](https://github.com/sumitgohil/serverpod_live#readme).
