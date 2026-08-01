@@ -52,7 +52,7 @@ jobs:
         working-directory: packages/serverpod_live_server
         run: |
           dart analyze --fatal-infos
-          dart test --exclude-tags stress
+          dart test test/unit test/integration
 
       - name: Analyze and test the Dart client
         working-directory: packages/serverpod_live_client
